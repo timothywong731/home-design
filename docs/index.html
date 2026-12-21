@@ -44,6 +44,9 @@
     <button id="btn-look" type="button" class="icon" aria-pressed="false" aria-label="Mouse-look" title="Mouse-look (L, Esc releases)">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>
     </button>
+    <button id="btn-cats" type="button" class="icon" hidden aria-label="Visit Mitchell and Cameron" title="Find Mitchell and Cameron · Click a cat to hunt">
+      <svg viewBox="0 0 40 40" aria-hidden="true" fill="currentColor"><use href="#paw"/></svg>
+    </button>
     <button id="btn-gallery" type="button" hidden>Renders</button>
     <button id="btn-help" type="button" class="icon" aria-label="Controls and help" title="Controls (?)">?</button>
   </div>
@@ -90,6 +93,33 @@
 <div id="hint" aria-hidden="true"></div>
 <div id="ix-tip" role="status" aria-live="polite" hidden></div>
 <div id="crosshair" aria-hidden="true"></div>
+<section id="hunt" aria-label="Mouse hunt" hidden>
+  <div class="hunt-score">
+    <svg viewBox="0 0 40 40" aria-hidden="true" fill="currentColor">
+      <g id="paw">
+      <ellipse cx="6" cy="16" rx="4" ry="6" transform="rotate(-22 6 16)"/><ellipse cx="15" cy="9" rx="4" ry="6"/>
+      <ellipse cx="25" cy="9" rx="4" ry="6"/><ellipse cx="34" cy="16" rx="4" ry="6" transform="rotate(22 34 16)"/>
+      <path d="M8 28 Q20 6 32 28 C38 41 24 34 20 34 S2 41 8 28"/>
+      </g>
+    </svg>
+    <div><b id="hunter"></b><span><strong id="caught"></strong> caught</span></div>
+  </div>
+  <time id="clock"></time>
+  <button id="leave-hunt" type="button"><span>Q · </span>Exit hunt</button>
+  <div id="reticle"><div id="bearing"></div><span id="distance"></span></div>
+  <strong id="reward" hidden>+1 caught</strong>
+  <div id="hunt-help">
+    <span>WASD move &nbsp; Shift sprint &nbsp; Click or Space pounce &nbsp; E open doors &nbsp; Q exit</span>
+    <span>Move with the pad · Drag to look · Tap to pounce</span>
+  </div>
+  <button type="button" id="swipe">Pounce</button>
+  <button type="button" id="hunt-use">Use</button>
+  <div id="hunt-result" hidden>
+    <div><b>Time’s up</b><h2 id="round-score" aria-live="polite"></h2>
+      <button type="button" id="replay">Hunt again</button> <button type="button" id="return">Back to house</button>
+    </div>
+  </div>
+</section>
 
 <dialog id="help" aria-labelledby="help-title">
   <form method="dialog" class="dlg-head"><h2 id="help-title">Controls</h2><button class="icon" aria-label="Close">&times;</button></form>
@@ -104,6 +134,7 @@
       <dt><kbd>Shift</kbd></dt><dd>Walk faster</dd>
     </dl></section>
     <section><h3>Use things</h3><dl>
+      <dt>Mouse hunt</dt><dd>Click Mitchell or Cameron on the dining chairs by the French doors. Follow the arrow. Click or press Space to pounce when the sights turn green. E opens doors and Q exits.</dd>
       <dt>Click</dt><dd>Open, close or switch what you point at</dd>
       <dt><kbd>Space</kbd> / <kbd>E</kbd></dt><dd>Use what is in front of you</dd>
       <dt>Wall switch</dt><dd>Room lights on / off</dd>

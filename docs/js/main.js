@@ -14,6 +14,8 @@ import * as G from './geom.js';
 import { PlanView } from './plan2d.js';
 import { initInteract } from './interact.js';
 import { unlock } from './gate.js';
+import { restingCat } from './cats.js';
+import { initHunt } from './hunt.js';
 
 const LIBS = 'https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/libs/';
 const EYE = 1.6, WALK = 1.4, RUN = 2.8, TURN = 1.9, FOV = 70, CUT = 2.2;
@@ -592,6 +594,7 @@ function castAt(cx, cy, far) {
 // ---------- walk state: plan position, walk layer, floor height (eased), eye height (lower under sloped ceilings) ----------
 const S = { mode: 'walk', x: spawn.pos[0], y: spawn.pos[1], layer: spawn.layer, z: 0, eye: EYE, level: null, yaw: spawn.yaw, pitch: 0, room: null,
   keys: new Set(), pad: [0, 0], anim: null, glide: null, fovT: FOV };
+let hunt = { active: false };
 const here = () => ({ x: S.x, y: S.y, layer: S.layer });
 const floorAt = (L, x, y) => (walk ? G.zAt(walk, L, x, y) : 0);
 if (walk) { const p = G.nearestFree(walk, S.layer, S.x, S.y); if (p) [S.x, S.y] = p; S.z = floorAt(S.layer, S.x, S.y) ?? 0; }
@@ -703,6 +706,7 @@ function modelHead() {
   return Object.assign(probe, { x: S.x, y: S.y, z: S.z, h: hit ? hit.distance + 0.3 : Infinity }).h;
 }
 function stepWalk(dt) {
+  if (hunt.active && hunt.finished) return;
   S.yaw += (on('ArrowLeft') - on('ArrowRight')) * TURN * dt;
   let f = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown') + S.pad[1], s = on('KeyD') - on('KeyA') + S.pad[0];
   const l = Math.hypot(f, s);
@@ -710,7 +714,7 @@ function stepWalk(dt) {
   if (l > 0.02) {
     S.anim = S.glide = null; hideHint();
     const slow = walk && G.isSoft(walk, S.layer, S.x, S.y) ? 0.6 : 1;          // wading past a chair or a bin
-    const sp = (on('ShiftLeft', 'ShiftRight') ? RUN : WALK) * slow * dt, [fx, fy] = G.yawDir(S.yaw);   // right = (fy, -fx)
+    const sp = (on('ShiftLeft', 'ShiftRight') ? RUN : WALK) * (hunt.active ? 1.5 : 1) * slow * dt, [fx, fy] = G.yawDir(S.yaw);   // right = (fy, -fx)
     const nx = S.x + (fx * f + fy * s) * sp, ny = S.y + (fy * f - fx * s) * sp;
     if (walk) { const m = G.move(walk, here(), nx, ny); S.x = m.x; S.y = m.y; S.layer = m.layer; } else { S.x = nx; S.y = ny; }
   }
@@ -723,10 +727,11 @@ function stepWalk(dt) {
   const k = Math.min(1, 10 * dt), tz = floorAt(S.layer, S.x, S.y) ?? S.z, ea = walk ? G.eyeAt(walk, S.layer, S.x, S.y, EYE) : EYE;
   const head = walk ? Math.min(G.headroomAt(walk, S.layer, S.x, S.y), ea < EYE && G.cellAt(walk, S.layer, S.x, S.y)?.cell.roof ? modelHead() : Infinity) : Infinity;
   const te = Math.min(ea, Math.max(G.EYE_MIN, head - G.EYE_GAP));
-  S.z += (tz - S.z) * k; S.eye += (te - S.eye) * k;
+  S.z += (tz - S.z) * k; S.eye += ((hunt.active ? .235 : te) - S.eye) * k;
   if (walk) S.eye = Math.min(S.eye, Math.max(G.EYE_MIN, head - 0.06));
   camera.position.set(S.x, S.z + S.eye, -S.y);
   camera.rotation.set(S.pitch, S.yaw, 0);
+  if (hunt.active) hunt.update(performance.now()/1000, dt, l > .02);
 }
 
 // ---------- input: keys ----------
@@ -736,6 +741,12 @@ const toggleLock = () => (locked() ? document.exitPointerLock() : S.mode === 'wa
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
   const k = e.code;
+  if (hunt.active) {
+    if (k === 'Escape' || k === 'KeyQ') return hunt.exit();
+    if (hunt.finished) return;
+    if (k === 'Space') { e.preventDefault(); if (!e.repeat) hunt.pounce(); return; }
+    if (!MOVE.has(k) && !k.startsWith('Shift') && k !== 'KeyE' && k !== 'KeyL') return;
+  }
   S.glide = null;
   if ((k === 'Space' || k === 'KeyE') && !/^(BUTTON|A|INPUT)$/.test(document.activeElement?.tagName)) { e.preventDefault(); if (!e.repeat) ix.use(camera); }
   else if (k === 'KeyL') toggleLock();
@@ -765,6 +776,7 @@ let pinch = null, lastTap = null, hoverXY = null, hoverDirty = true;
 function look(dx, dy, k) { k *= camera.fov / FOV; S.yaw += dx * k; S.pitch = clamp(S.pitch + dy * k, -1.3, 1.3); S.anim = S.glide = null; hideHint(); }
 canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (hunt.active && locked()) return hunt.pounce();
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: false, pinched: false });
   if (S.mode !== 'walk') return;
   try { canvas.setPointerCapture(e.pointerId); } catch {}       // the pointer may already be gone (fast touch)
@@ -784,7 +796,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (!p) return;
   if (Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 5) p.moved = true;
   if (S.mode === 'walk') {
-    if (pinch && ptrs.size === 2) {
+    if (!hunt.active && pinch && ptrs.size === 2) {
       p.x = e.clientX; p.y = e.clientY; const [a, b] = [...ptrs.values()];
       S.fovT = clamp((pinch.fov * pinch.d) / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), FOV_MIN, FOV_MAX);
       return;
@@ -802,6 +814,7 @@ const endPtr = (e) => {
 canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
 canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !locked()) { hoverXY = null; hoverDirty = true; } });
 canvas.addEventListener('wheel', (e) => {
+  if (hunt.active) return;
   if (S.mode !== 'walk') return;                   // the dollhouse keeps its orbit zoom
   e.preventDefault(); S.fovT = clamp(S.fovT * Math.exp(e.deltaY * 0.0012), FOV_MIN, FOV_MAX);
 }, { passive: false });
@@ -810,17 +823,25 @@ canvas.addEventListener('wheel', (e) => {
 const DBL = 350;
 let pending = null;
 function tap(x, y) {
+  if (hunt.active) return hunt.pounce();
   if (locked()) [x, y] = [innerWidth / 2, innerHeight / 2];          // mouse-look: the crosshair
   const now = performance.now(), walking = S.mode === 'walk', range = walking ? POINT_RANGE : Infinity;
   const dbl = walking && lastTap && now - lastTap.t < DBL && Math.hypot(x - lastTap.x, y - lastTap.y) < 16;
   lastTap = dbl ? null : { t: now, x, y };
   clearTimeout(pending);
   const hit = castAt(x, y);
+  if (hit?.object.userData.cat) {
+    lastTap = null;
+    if (!walking) setMode('walk');
+    hunt.start(hit.object.userData.cat);
+    return;
+  }
   if (dbl) { const t = targetOf(hit); if (t) walkTo(...t.p, t.layer); }
   else if (ix.hover(hit, range)) pending = setTimeout(() => { ix.click(hit, range); hoverDirty = true; }, walking ? DBL : 0);
   hoverDirty = true;
 }
 $('#btn-look').onclick = toggleLock;
+$('#hunt-use').onclick = () => ix.use(camera);
 document.addEventListener('pointerlockchange', () => { document.body.classList.toggle('locked', locked()); $('#btn-look').setAttribute('aria-pressed', locked()); hoverDirty = true; });
 
 // ---------- pointing feedback: hover highlight + hint label, Space candidate, floor ring ----------
@@ -835,6 +856,7 @@ const ring = (() => {
   return m;
 })();
 let nextBest = 0;
+let pointedCat;
 function showTip(text, x, y, key) {
   tip.hidden = !text;
   if (!text) return;
@@ -848,12 +870,14 @@ function updatePointer(now) {
   if (hoverDirty || S.glide || S.anim || S.keys.size) {           // re-cast only when something moved
     hoverDirty = false;
     const hit = xy && !ptrs.size ? castAt(...xy) : null;
+    pointedCat = hit?.object.userData.cat;
     g = ix.hover(hit, S.mode === 'orbit' ? Infinity : POINT_RANGE);
-    canvas.style.cursor = g ? 'pointer' : '';
-    const t = !g && S.mode === 'walk' && !S.glide ? targetOf(hit) : null;
+    canvas.style.cursor = g || pointedCat ? 'pointer' : '';
+    const t = !g && !pointedCat && S.mode === 'walk' && !S.glide ? targetOf(hit) : null;
     ring.visible = !!t;
     if (t) ring.position.set(t.p[0], (t.y ?? floorAt(t.layer, ...t.p) ?? 0) + 0.012, -t.p[1]);
   }
+  if (pointedCat) return showTip('Hunt as ' + pointedCat, ...(xy || [0, 0]));
   if (g) return showTip(ix.verb(g), ...(xy || [0, 0]));
   if (touch || S.mode !== 'walk') return showTip('');
   if (now > nextBest) { nextBest = now + 200; const b = ix.best(camera); showTip(b && ix.verb(b), 0, 0, true); }
@@ -1179,6 +1203,36 @@ setTimeout(hideHint, 10000);
 
 // ---------- levels: load in loadOrder; the loading screen goes once the first is lit, the rest stream in ----------
 const ixLevels = [];                    // levels handed to the interaction engine, in arrival order
+const cats = [];
+async function addCats(model) {
+  const parts = (await loader.loadAsync('assets/cats.glb')).scene;
+  hunt = initHunt({ scene, camera, env: roomEnv, walk, S, castRay, canvas, touch, parts });
+  // dining.chair.1 and .4, clear of the extended table leaves.
+  for (const [name, x, y, angle] of [['Mitchell', 1.1675, 16.20, -Math.PI/2], ['Cameron', .51, 15.68, -Math.PI]]) {
+    const pet = restingCat(parts, name, roomLight('dining'), roomEnv);
+    pet.cat.position.set(x, .491, -y);
+    pet.cat.rotation.y = angle;
+    pet.cat.traverse((o) => {
+      if (!o.isMesh) return;
+      if (!o.userData.huntEffect) meshes.push(o);
+      cullList.push({ o, rs: ['dining'] });
+    });
+    model.add(pet.cat);
+    cats.push(pet);
+  }
+  const visit = $('#btn-cats');
+  visit.hidden = false;
+  visit.onclick = () => {
+    setMode('walk');
+    if (planEl.classList.contains('max')) $('#plan-max').click();
+    togglePlan(true);
+    S.fovT = camera.aspect < .8 ? 85 : 43;
+    goTo(-.03, 16.46, G.dirYaw(.86, -.49), 'G', -.8);
+    hint.textContent = 'Click Mitchell or Cameron to start a mouse hunt';
+    hint.classList.remove('gone');
+    setTimeout(hideHint, 5500);
+  };
+}
 async function loadLevel(id, onProgress) {
   const url = schema2 ? level(id).glb : 'home.glb';
   if (!url) return false;               // a level without a GLB is still walkable
@@ -1194,6 +1248,7 @@ async function loadLevel(id, onProgress) {
   root.add(model); levelScenes.set(id, model);
   dollVis();                            // arriving while the dollhouse is open: its rules apply at once
   ix.add(model); ixLevels.push(id);     // its doors, switches and lamps work from now on
+  if (id === 'G' && walk && !manifest?.fixture && vps.dining) await addCats(model).catch((e) => console.warn('Cats unavailable', e));
   hoverDirty = true;
   return true;
 }
@@ -1214,7 +1269,13 @@ function frame(now) {
     tmp.subVectors(orbit.target, camera.position); const l = Math.hypot(tmp.x, tmp.z) || 1; dir = [tmp.x / l, -tmp.z / l];
   }
   updateRoom(px, py);
-  ix.update(dt, now); updatePointer(now);
+  for (const { cat, animate } of cats) {
+    cat.visible = hunt.active !== cat.name && (S.mode === 'orbit' ? dhLevel !== 'B' : camera.position.distanceToSquared(cat.position) < 64);
+    if (cat.visible) animate(now/1000, dt, camera);
+  }
+  ix.update(dt, now);
+  if (hunt.active) { ring.visible = false; tip.hidden = true; hoverDirty = true; }
+  else updatePointer(now);
   if (planView) {                       // marker on the sheet of the visitor's floor, and always on SITE (hollow indoors);
     const sl = planView.sheet.level ?? planView.sheetId, multi = planView.sheets.length > 1;   // a section projects it at eye height
     const mark = !multi || sl === S.level ? 'full' : planView.sheetId === 'X' ? 'hollow' : null;

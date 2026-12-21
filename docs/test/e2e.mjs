@@ -1,7 +1,7 @@
 // End-to-end check of the viewer in Chromium. Serves docs/ under /home-design/ (like GitHub Pages), drives the page,
 // writes screenshots + console log to build/e2e/, exits non-zero on console errors or failed checks.
 // Setup once:  npm install --prefix build/e2e playwright@1.65.1   (npx playwright install chromium if no browser yet)
-// Run:         node docs/test/e2e.mjs [--headed] [--only desktop,ref,realtime,phone,ix,levels,cull,nav] [--assets <dir>] [--no-sections]
+// Run:         node docs/test/e2e.mjs [--headed] [--only desktop,ref,realtime,phone,ix,levels,cull,nav,hunt] [--assets <dir>] [--no-sections]
 //   --no-sections: a real export whose plan.json was drafted without sections.json (else the missing section tabs fail)
 //   --assets serves assets/ from another folder (e.g. a fresh export under build/, before it is copied into docs/)
 // Two runs (blender/MULTILEVEL.md 12.g): schema-1 assets (docs/assets today) run the phase-1 blocks; schema-2 assets run
@@ -69,6 +69,74 @@ const idle = (page, ms = 150) => page.waitForFunction(() => {
 }, null, { timeout: 20000, polling: 50 }).catch(() => {}).then(() => page.waitForTimeout(ms));
 const shot = (page, name, el) => (el ? page.locator(el).screenshot({ path: OUT + name }) : page.screenshot({ path: OUT + name }));
 
+if (run('hunt') && SCHEMA === 2 && !ASSETS) {
+  const {ctx, page} = await open({viewport: {width: 1280, height: 800}});
+  await page.click('#btn-cats');
+  await idle(page);
+  await shot(page,'chairs.png');
+  for (const name of ['Mitchell','Cameron']) {
+    const pt = await page.evaluate((name) => {
+      const { scene, camera, THREE, castAt } = window.viewer;
+      const p = scene.getObjectByName(name+'Head').getWorldPosition(new THREE.Vector3()).project(camera);
+      const x = (p.x + 1) * innerWidth / 2, y = (1 - p.y) * innerHeight / 2;
+      return { x, y, hit: castAt(x, y)?.object.userData.cat };
+    }, name);
+    check(pt.hit === name, name+' on chair, selectable');
+    await page.mouse.click(pt.x, pt.y);
+    await page.waitForSelector('#hunt:visible', {timeout: 3000});
+    await page.waitForTimeout(270);
+    check(await page.evaluate((n) => document.querySelector('#hunter').textContent === n && window.viewer.S.eye < .26 &&
+      !window.viewer.scene.getObjectByName(n).visible && window.viewer.scene.getObjectByName('Mouse').visible, name), name+' cat view and live mouse');
+    await shot(page, name+'-hunt.png');
+    await page.keyboard.down('w');
+    await page.waitForSelector('#hunt.ready', {timeout: 5000});
+    await page.keyboard.up('w');
+    if (name === 'Mitchell') await page.keyboard.press('Space');
+    else { await page.mouse.down(); await page.mouse.up(); }
+    await page.waitForFunction(() => document.querySelector('#caught').textContent === '1', null, {timeout: 3000});
+    if (name === 'Cameron') {
+      await page.waitForTimeout(250);
+      await page.evaluate(() => Object.assign(window.viewer.S, { x: .42, y: 15.68, yaw: Math.PI / 2 }));
+    }
+    await shot(page, name+'-catch.png');
+    await page.waitForFunction(() => window.viewer.scene.getObjectByName('Mouse').visible, null, {timeout: 3000});
+    if (name === 'Mitchell') {
+      await page.evaluate(() => {
+        const { S, walk, ix } = window.viewer;
+        const door = ix.groups().find(g => g.blocks.includes('d_dining'));
+        if (door.open) ix.toggle(door.id);
+        const [x, y] = walk.portals.find(p => p.id === 'd_dining').center;
+        Object.assign(S, { x, y: y + .85, yaw: Math.PI, pitch: -.14 });
+      });
+      await idle(page);
+      await page.keyboard.press('e');
+      await idle(page);
+      check(await page.evaluate(() => window.viewer.walk.portals.find(p => p.id === 'd_dining').open), 'E opens a closed door at cat height');
+      await page.keyboard.down('w');
+      await page.waitForFunction(() => window.viewer.S.room.id === 'hallway', null, { timeout: 4000 });
+      await page.keyboard.up('w');
+      check((await info(page)).eye < .3, 'cat crosses the doorway into the hallway');
+    }
+    if (name === 'Cameron') {
+      check(await page.evaluate(() => {
+        const { G, S, walk, scene } = window.viewer, p = scene.getObjectByName('Mouse').position;
+        return G.isSoft(walk, S.layer, S.x, S.y) && !G.isSoft(walk, S.layer, p.x, -p.z);
+      }), 'mouse respawns on clear floor when the cat is under a chair');
+      await page.evaluate(() => {
+        const now = performance.now.bind(performance);
+        performance.now = () => now() + 91000;
+      });
+      await page.locator('#replay').click({ timeout: 4000 });
+      check(await page.textContent('#caught') === '0', 'replay resets score');
+    }
+    await page.keyboard.press('q');
+    await idle(page, 350);
+    check(await page.evaluate(() => Math.abs(window.viewer.S.x + .03) < .001 && window.viewer.S.y === 16.46 && window.viewer.S.eye > 1.5 &&
+      document.querySelector('#hunt').hidden), 'walk view restored after '+name);
+  }
+  await ctx.close();
+}
+
 // ---- desktop ----
 if (run('desktop')) {
   // gallery: fake renders/index.json + images via request interception (nothing written into docs/renders)
@@ -86,7 +154,7 @@ if (run('desktop')) {
   const bake = await page.evaluate(async () => {
     const m = await (await fetch('assets/manifest.json')).json(), all = [];
     const { scene, ring, ix } = window.viewer;          // the model only: not the floor ring, not effect materials (TV, flame)
-    scene.traverse((o) => o.isMesh && o !== ring && !ix.tagged(o) && all.push(...[].concat(o.material).map((mat) => ({ o, mat }))));
+    scene.traverse((o) => o.isMesh && o !== ring && !ix.tagged(o) && !o.userData.huntEffect && all.push(...[].concat(o.material).map((mat) => ({ o, mat }))));
     const lit = all.filter((a) => a.o.userData.baked);
     return { listed: m.lightmaps.reduce((n, l) => n + l.objects.length, 0), probes: m.probes.length, standin: !!m.standin,
       noEnv: all.filter((a) => !a.mat.envMap).length, noUv1: lit.filter((a) => !a.o.geometry.attributes.uv1).length,
