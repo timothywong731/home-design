@@ -16,6 +16,7 @@ import { initInteract } from './interact.js';
 import { unlock } from './gate.js';
 import { restingCat } from './cats.js';
 import { initHunt } from './hunt.js';
+import { initTables } from './tables.js';
 
 const LIBS = 'https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/libs/';
 const EYE = 1.6, WALK = 1.4, RUN = 2.8, TURN = 1.9, FOV = 70, CUT = 2.2;
@@ -273,7 +274,7 @@ let seen = null;
 const csph = new THREE.Sphere(), vc = new THREE.Vector3();
 function cull() {
   const shut = CULL && ix.shut();      // a shut solid door is opaque; glazing (a leaf or its transom) is not
-  seen = CULL && S.mode === 'walk' && sight && S.room
+  seen = CULL && !tables?.active && S.mode === 'walk' && sight && S.room
     ? (camera.updateMatrixWorld(), G.seenRooms(sight, S.room.id, (b, r, e) => (e.door && shut.has(e.door) && !glazed.has(e.door) ? null : viewRect(b, r)))) : null;
   if (!seen) {
     if (cullKey !== '') { cullKey = ''; for (const c of cullList) c.o.layers.mask = 1; }
@@ -595,6 +596,7 @@ function castAt(cx, cy, far) {
 const S = { mode: 'walk', x: spawn.pos[0], y: spawn.pos[1], layer: spawn.layer, z: 0, eye: EYE, level: null, yaw: spawn.yaw, pitch: 0, room: null,
   keys: new Set(), pad: [0, 0], anim: null, glide: null, fovT: FOV };
 let hunt = { active: false };
+let tables;
 const here = () => ({ x: S.x, y: S.y, layer: S.layer });
 const floorAt = (L, x, y) => (walk ? G.zAt(walk, L, x, y) : 0);
 if (walk) { const p = G.nearestFree(walk, S.layer, S.x, S.y); if (p) [S.x, S.y] = p; S.z = floorAt(S.layer, S.x, S.y) ?? 0; }
@@ -830,6 +832,11 @@ function tap(x, y) {
   lastTap = dbl ? null : { t: now, x, y };
   clearTimeout(pending);
   const hit = castAt(x, y);
+  if (hit?.object.userData.game) {
+    lastTap = null;
+    tables.start(hit.object.userData.game, walking);
+    return;
+  }
   if (hit?.object.userData.cat) {
     lastTap = null;
     if (!walking) setMode('walk');
@@ -856,7 +863,7 @@ const ring = (() => {
   return m;
 })();
 let nextBest = 0;
-let pointedCat;
+let pointedCat, pointedGame;
 function showTip(text, x, y, key) {
   tip.hidden = !text;
   if (!text) return;
@@ -871,12 +878,14 @@ function updatePointer(now) {
     hoverDirty = false;
     const hit = xy && !ptrs.size ? castAt(...xy) : null;
     pointedCat = hit?.object.userData.cat;
+    pointedGame = hit?.object.userData.game;
     g = ix.hover(hit, S.mode === 'orbit' ? Infinity : POINT_RANGE);
-    canvas.style.cursor = g || pointedCat ? 'pointer' : '';
-    const t = !g && !pointedCat && S.mode === 'walk' && !S.glide ? targetOf(hit) : null;
+    canvas.style.cursor = g || pointedCat || pointedGame ? 'pointer' : '';
+    const t = !g && !pointedCat && !pointedGame && S.mode === 'walk' && !S.glide ? targetOf(hit) : null;
     ring.visible = !!t;
     if (t) ring.position.set(t.p[0], (t.y ?? floorAt(t.layer, ...t.p) ?? 0) + 0.012, -t.p[1]);
   }
+  if (pointedGame) return showTip('Play ' + tables.title(pointedGame), ...(xy || [0, 0]));
   if (pointedCat) return showTip('Hunt as ' + pointedCat, ...(xy || [0, 0]));
   if (g) return showTip(ix.verb(g), ...(xy || [0, 0]));
   if (touch || S.mode !== 'walk') return showTip('');
@@ -1248,6 +1257,12 @@ async function loadLevel(id, onProgress) {
   root.add(model); levelScenes.set(id, model);
   dollVis();                            // arriving while the dollhouse is open: its rules apply at once
   ix.add(model); ixLevels.push(id);     // its doors, switches and lamps work from now on
+  if (id === 'G' && findNode('living.xiangqi')) tables = initTables({ scene, camera, findNode, roomEnv, enter() {
+    if (S.mode === 'orbit') setMode('walk');
+    document.exitPointerLock?.();
+    S.keys.clear(); S.pad = [0,0]; S.anim = S.glide = null;
+    fadeEl.style.opacity = '0'; ix.hover(null); hoverDirty = true; ring.visible = false;
+  } });
   if (id === 'G' && walk && !manifest?.fixture && vps.dining) await addCats(model).catch((e) => console.warn('Cats unavailable', e));
   hoverDirty = true;
   return true;
@@ -1262,6 +1277,11 @@ addEventListener('resize', () => {
 let last = performance.now();
 function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  if (tables?.active) {
+    cull();
+    renderer.render(scene, tables.view(now));
+    return;
+  }
   let px, py, dir;
   if (S.mode === 'walk') { stepWalk(dt); px = S.x; py = S.y; dir = G.yawDir(S.yaw); }
   else {

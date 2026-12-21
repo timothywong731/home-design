@@ -1,7 +1,7 @@
 // End-to-end check of the viewer in Chromium. Serves docs/ under /home-design/ (like GitHub Pages), drives the page,
 // writes screenshots + console log to build/e2e/, exits non-zero on console errors or failed checks.
 // Setup once:  npm install --prefix build/e2e playwright@1.65.1   (npx playwright install chromium if no browser yet)
-// Run:         node docs/test/e2e.mjs [--headed] [--only desktop,ref,realtime,phone,ix,levels,cull,nav,hunt] [--assets <dir>] [--no-sections]
+// Run:         node docs/test/e2e.mjs [--headed] [--only desktop,ref,realtime,phone,ix,levels,cull,nav,hunt,tables] [--assets <dir>] [--no-sections]
 //   --no-sections: a real export whose plan.json was drafted without sections.json (else the missing section tabs fail)
 //   --assets serves assets/ from another folder (e.g. a fresh export under build/, before it is copied into docs/)
 // Two runs (blender/MULTILEVEL.md 12.g): schema-1 assets (docs/assets today) run the phase-1 blocks; schema-2 assets run
@@ -68,6 +68,67 @@ const idle = (page, ms = 150) => page.waitForFunction(() => {
     && !L.wait && (L.circuits || []).every((c) => c.x === c.target));
 }, null, { timeout: 20000, polling: 50 }).catch(() => {}).then(() => page.waitForTimeout(ms));
 const shot = (page, name, el) => (el ? page.locator(el).screenshot({ path: OUT + name }) : page.screenshot({ path: OUT + name }));
+
+if (run('tables') && SCHEMA === 2 && !ASSETS) {
+  const {ctx,page} = await open({viewport:{width:1120,height:760}});
+  await page.evaluate(() => window.viewer.streaming);
+  await page.evaluate(() => { if (!document.querySelector('#plan.collapsed')) document.querySelector('#plan-toggle').click(); });
+  const cell = i => page.locator('[data-cell="'+i+'"]');
+  for (const game of ['solitaire','xiangqi','domino']) {
+    await page.evaluate(g => {
+      const {S} = window.viewer;
+      const [x,y,h] = g==='solitaire' ? [2.56,.45,.66] : g==='xiangqi' ? [2.845,2.41,.49] : [2.85,1.70,.50];
+      Object.assign(S,{x:x-.55,y,layer:'G',yaw:-Math.PI/2,pitch:-Math.atan2(1.6-h,.55),fovT:52});
+    },game);
+    await idle(page,850);
+    await shot(page,game+'-table.png');
+    const hit = await page.evaluate(() => window.viewer.castAt(innerWidth/2,innerHeight/2)?.object.userData.game);
+    check(hit===game,game+' clickable on the table');
+    await page.mouse.click(560,380);
+    await page.waitForSelector('#table[open]:not(.zooming)',{timeout:4000});
+    if (game==='solitaire') {
+      await cell(10).click();
+      check(await cell(24).isEnabled() && await cell(0).count()===0,'Solitaire opening jump');
+      await cell(24).click();
+      check(await page.locator('.cell.occupied').count()===31,'Jump removes marble');
+      await page.click('#undo');
+      check(await page.locator('.cell.occupied').count()===32,'Solitaire undo');
+    } else if (game==='xiangqi') {
+      await page.click('#difficulty button:text("Hard")');
+      await cell(54).click(); await cell(45).click();
+      await page.waitForFunction(() => document.querySelector('#game-note').textContent.includes('Your turn'));
+      check(await page.locator('.cell.recent').count()===2,'AI plays Chinese chess');
+      await page.click('#undo');
+      check(await cell(54).isEnabled() && await page.isDisabled('#undo'),'Undo restores the full turn');
+    } else {
+      await page.click('#difficulty button:text("Medium")');
+      for (let i=0;i<32 && await page.locator('#board .tile').count()<7;i++) {
+        await page.locator('#rack button:enabled,#ends button').first().click();
+        await page.waitForFunction(() => !document.querySelector('#game-note').textContent.includes('thinking'));
+      }
+      check(await page.evaluate(() => {
+        const tiles = [...document.querySelectorAll('#board .tile')].map(t=>t.getBoundingClientRect());
+        return tiles.length>=7 && tiles[4].top > tiles[0].bottom;
+      }),'Dominoes AI and wrapped chain');
+    }
+    await shot(page,game+'-game.png');
+    await page.setViewportSize({width:390,height:844});
+    await shot(page,game+'-portrait.png');
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({width:1120,height:760});
+    await idle(page);
+    check(await page.evaluate(g => window.viewer.castAt(innerWidth/2,innerHeight/2)?.object.userData.game===g,game),'Exit restores '+game);
+  }
+  await page.click('#btn-games');
+  await page.click('[data-game="xiangqi"]');
+  await page.click('#difficulty button:text("Easy")');
+  await cell(54).click(); await cell(45).click();
+  await page.click('#new-game');
+  await page.waitForTimeout(700);
+  check(await page.isVisible('#difficulty') && await page.locator('.recent').count()===0,'Restart cancels pending AI');
+  await page.click('#leave-table');
+  await ctx.close();
+}
 
 if (run('hunt') && SCHEMA === 2 && !ASSETS) {
   const {ctx, page} = await open({viewport: {width: 1280, height: 800}});

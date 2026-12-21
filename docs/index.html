@@ -47,6 +47,9 @@
     <button id="btn-cats" type="button" class="icon" hidden aria-label="Visit Mitchell and Cameron" title="Find Mitchell and Cameron · Click a cat to hunt">
       <svg viewBox="0 0 40 40" aria-hidden="true" fill="currentColor"><use href="#paw"/></svg>
     </button>
+    <button id="btn-games" type="button" class="icon" hidden aria-label="Table games" title="Living room · Table games">
+      <svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><rect x="2" y="2" width="16" height="16" rx="4" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="6.3" cy="6.3" r="1.5"/><circle cx="10" cy="10" r="1.5"/><circle cx="13.7" cy="13.7" r="1.5"/></svg>
+    </button>
     <button id="btn-gallery" type="button" hidden>Renders</button>
     <button id="btn-help" type="button" class="icon" aria-label="Controls and help" title="Controls (?)">?</button>
   </div>
@@ -93,6 +96,31 @@
 <div id="hint" aria-hidden="true"></div>
 <div id="ix-tip" role="status" aria-live="polite" hidden></div>
 <div id="crosshair" aria-hidden="true"></div>
+<dialog id="game-menu" aria-label="Living room games">
+  <div class="dlg-head">Living room games<button class="icon" aria-label="Close">×</button></div>
+  <button data-game="solitaire">Marble solitaire <small>Solo</small></button>
+  <button data-game="xiangqi">Chinese chess <small>Play against AI</small></button>
+  <button data-game="domino">Dominoes <small>Play against AI</small></button>
+</dialog>
+<dialog id="table" aria-labelledby="game-title">
+  <header>
+    <div><small id="game-info"></small><h2 id="game-title"></h2></div>
+    <button id="undo">Undo</button><button id="new-game">New game</button><button id="leave-table" title="Exit game (Esc)">Exit</button>
+  </header>
+  <div id="board"></div>
+  <div id="difficulty">
+    <small>Play against AI</small>
+    <h3>Choose difficulty</h3>
+    <p></p>
+    <button>Easy</button><button>Medium</button><button>Hard</button>
+  </div>
+  <footer>
+    <div id="game-note" role="status"></div>
+    <div id="ends"></div>
+    <div id="rack"></div>
+  </footer>
+</dialog>
+
 <section id="hunt" aria-label="Mouse hunt" hidden>
   <div class="hunt-score">
     <svg viewBox="0 0 40 40" aria-hidden="true" fill="currentColor">
@@ -134,6 +162,7 @@
       <dt><kbd>Shift</kbd></dt><dd>Walk faster</dd>
     </dl></section>
     <section><h3>Use things</h3><dl>
+      <dt>Table games</dt><dd>Click a board or the domino box in the living room, or use the die in the toolbar. Esc leaves the game. Space or E still opens the box in the walkthrough.</dd>
       <dt>Mouse hunt</dt><dd>Click Mitchell or Cameron on the dining chairs by the French doors. Follow the arrow. Click or press Space to pounce when the sights turn green. E opens doors and Q exits.</dd>
       <dt>Click</dt><dd>Open, close or switch what you point at</dd>
       <dt><kbd>Space</kbd> / <kbd>E</kbd></dt><dd>Use what is in front of you</dd>
