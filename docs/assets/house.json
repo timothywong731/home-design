@@ -10109,6 +10109,21 @@
   ]
  },
  "roof": {
+  "gardenBearingDeg": 91,
+  "partyParapet": {
+   "width": 0.23,
+   "height": 0.5,
+   "flashing": 0.1
+  },
+  "aerial": {
+   "centre": [
+    0.15,
+    10.7
+   ],
+   "base": 0.96,
+   "mast": 2.0,
+   "cableExitY": 9.4
+  },
   "planes": [
    {
     "id": "main_front",
@@ -10373,6 +10388,72 @@
      ]
     ],
     "gutterZ": 8.65,
+    "colour": "black"
+   },
+   {
+    "id": "dormer_fascia",
+    "line": [
+     [
+      1.35,
+      5.385
+     ],
+     [
+      1.35,
+      8.73
+     ]
+    ],
+    "z": [
+     8.67,
+     8.87
+    ],
+    "colour": "white"
+   },
+   {
+    "id": "return_fascia",
+    "line": [
+     [
+      1.35,
+      8.73
+     ],
+     [
+      3.45,
+      8.73
+     ]
+    ],
+    "z": [
+     8.67,
+     8.87
+    ],
+    "colour": "white"
+   },
+   {
+    "id": "dormer",
+    "line": [
+     [
+      1.43,
+      5.65
+     ],
+     [
+      1.43,
+      8.71
+     ]
+    ],
+    "gutterZ": 8.76,
+    "colour": "black"
+   },
+   {
+    "id": "return",
+    "line": [
+     [
+      1.37,
+      8.65
+     ],
+     [
+      3.51,
+      8.65
+     ]
+    ],
+    "gutterZ": 8.76,
     "colour": "black"
    },
    {

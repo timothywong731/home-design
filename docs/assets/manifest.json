@@ -96,9 +96,9 @@
     "neighbours"
    ],
    "glb": "glb/X.glb",
-   "bytes": 11984272,
-   "triangles": 286526,
-   "nodes": 285,
+   "bytes": 12059124,
+   "triangles": 288954,
+   "nodes": 291,
    "interactive": 36
   }
  ],
@@ -1886,9 +1886,9 @@
    "level": "X",
    "image": "lightmaps/roof.jpg",
    "size": 1024,
-   "pxPerM": 53,
-   "intensity": 4.70728,
-   "bytes": 140351,
+   "pxPerM": 47,
+   "intensity": 4.63994,
+   "bytes": 182399,
    "objects": [
     "roof.main_front",
     "roof.main_rear",
@@ -1898,18 +1898,23 @@
     "roof.bay_gable_e",
     "roof.porch_leanto",
     "roof.rear_chimney",
+    "roof.dormer_fascia",
+    "roof.return_fascia",
     "roof.rear_fascia",
     "roof.main_front.gutter",
     "roof.front.gutter",
-    "roof.flank.gutter",
     "roof.rear_K.gutter",
     "roof.bay_gable_w.gutter",
     "roof.bay_gable_e.gutter",
     "roof.porch_leanto.gutter",
+    "roof.flank.gutter",
+    "roof.dormer.gutter",
+    "roof.return.gutter",
     "roof.verge",
     "roof.ridge",
     "roof.skylight.kerb",
-    "roof.velux.frame"
+    "roof.velux.frame",
+    "roof.parapet"
    ]
   },
   {
@@ -4906,7 +4911,7 @@
   ]
  },
  "firstView": {
-  "bytes": 30083716,
+  "bytes": 30089505,
   "files": [
    "glb/G.glb",
    "lightmaps/vestibule.jpg",

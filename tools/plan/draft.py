@@ -1724,6 +1724,21 @@ def site_sheet(sid, title, number, recs, regions):
     # house: outline + roof plan (upper envelope of the planes), chimney stack, balcony, pitch arrows
     roofg = unary_union([g.boundary for g in regions.values() if not g.is_empty])
     P.geom(linemerge(roofg) if roofg.geom_type == "MultiLineString" else roofg, "A-ROOF")
+    for f in H["features"]:
+        if f["type"] in ("roof_opening", "roof_window"):
+            P.pl("A-ROOF", f["polygon"], True)
+    if "aerial" in H["roof"]:
+        a = H["roof"]["aerial"]
+        x, y = a["centre"]
+        r = a["base"] / 2
+        P.geom(box(x-r, y-r, x+r, y+r), "A-ROOF")
+        P.circle("A-ROOF", (x, y), .08)
+        P.line("A-ROOF", (x-r, y), (x+r, y))
+        P.line("A-ROOF", (x, y-r), (x, y+r))
+        left, start = regions["stair_dormer"].bounds[:2]
+        end = next(min(y for x, y in f["polygon"]) for f in EXT["features"] if f["id"] == "rear_chimney")
+        P.line("A-ROOF", (left + H["roof"]["partyParapet"]["width"], start),
+               (left + H["roof"]["partyParapet"]["width"], end))
     for f in EXT.get("features", []):
         if f["type"] == "chimney":                                # the stack above the roof (envelope builds it so)
             g = Polygon(f["polygon"]).intersection(box(-100, 16.46, -0.53, 100)).intersection(win)

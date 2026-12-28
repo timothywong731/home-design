@@ -462,9 +462,11 @@ def _roof(ctx, vols, steps):
     gid = (roof.get('gable') or {}).get('id', '-')
     objs, gutters, runs, verge = [], {}, [], _Mesh()
 
-    def eave(x, y):                                         # nearest roof.eaves entry within 0.3 m
+    def eave(x, y, z):
         best = None
         for e in roof.get('eaves', []):
+            if 'gutterZ' not in e or abs(e['gutterZ'] - z) > .3:
+                continue  # the lower pitch must not claim the flat roof's gutter
             d = _seg_dist((x, y), *e['line'])
             if d < 0.3 and (best is None or d < best[0]):
                 best = (d, e)
@@ -554,7 +556,7 @@ def _roof(ctx, vols, steps):
                         fin = 'dormer_panel' if p['id'] == 'stair_dormer' else _finish(ctx, (mid.x, mid.y), n)[1]
                         steps.face([a, b, (b.x, b.y, min(zb, b.z)), (a.x, a.y, min(za, a.z))], fin, (n.x, n.y, 0))
                     elif not wall:                          # free edge: fascia / bargeboard
-                        ev = eave(mid.x, mid.y)
+                        ev = eave(*mid)
                         black = bool(ev) and ev.get('colour') == 'black'
                         if ground:                          # down to the soffit in front, a boxed verge behind
                             front = mid.y < PORCH_SOFFIT[0]
@@ -611,13 +613,14 @@ def _roof(ctx, vols, steps):
             m, hb = _Mesh(), e['z'][1] - e['z'][0]
             d = (b - a).normalized()
             r = Vector((d.y, -d.x))                          # right of travel = the prism's +u
-            sg = 1 if ctx.roof_z(*((a + b) / 2 + r * 0.2)) is None else -1      # +u or -u is the outside
+            beside = ctx.roof_z(*((a + b) / 2 + r * 0.2))
+            sg = 1 if beside is None or beside < e['z'][1] else -1  # the return overlooks the pitched roof
             col = 'pipe_black' if black else 'upvc_white'
             u0, u1 = sorted((0.0, sg * 0.022))
             m.prism([(u0, 0), (u1, 0), (u1, hb), (u0, hb)], (a.x, a.y, e['z'][0]), (b.x, b.y, e['z'][0]), col)
             h, pj = EDGE_TRIM                                # dark flat-roof edge trim capping the board
             u0, u1 = sorted((-sg * 0.02, sg * pj))
-            m.prism([(u0, 0), (u1, 0), (u1, h), (u0, h)], (a.x, a.y, e['z'][1]), (b.x, b.y, e['z'][1]), 'edge_trim')
+            m.prism([(u0, -0.07), (u1, -0.07), (u1, h), (u0, h)], (a.x, a.y, e['z'][1]), (b.x, b.y, e['z'][1]), 'flat_felt')
             objs.append(m.obj(ctx, f"roof.{e['id']}", 'roof', 'trim', solid=True))
     for (gid, _), g in gutters.items():
         objs.append(g.obj(ctx, f'roof.{gid}.gutter', 'roof', 'fit', solid=True))
@@ -716,6 +719,10 @@ def _roof_windows(ctx):
             for lo, hi in (((-k, -k, -0.02), (W + k, 0, h)), ((-k, H, -0.02), (W + k, H + k, h)),
                            ((-k, 0, -0.02), (0, H, h)), ((W, 0, -0.02), (W + k, H, h))):
                 m.box(lo, hi, 'velux_grey', fr)
+            rim = 0.10 * min(W, H)  # black mask leaves ~80% clear across the stair light
+            for x0, y0, x1, y1 in [(0, 0, W, rim), (0, H-rim, W, H),
+                                   (0, rim, rim, H-rim), (W-rim, rim, W, H-rim)]:
+                m.box((x0, y0, h-0.014), (x1, y1, h-0.001), 'pipe_black', fr)
             objs.append(m.obj(ctx, name + '.kerb', 'roof', 'fit', solid=True))
             g = _Mesh()
             g.box((-k - 0.01, -k - 0.01, h), (W + k + 0.01, H + k + 0.01, h + 0.012), 'glass_clear', fr)
@@ -742,6 +749,59 @@ def _roof_windows(ctx):
                label='Roof window', reach=2.2, excl=[f"{f['room']}.velux_blind"] if f.get('room') else [])
         objs.append(sash)
     return objs
+
+
+def _flat_details(ctx):
+    roof = ctx.spec['roof']
+    planes = {p['id']: p for p in roof['planes']}
+    x0, y0 = planes['stair_dormer']['polygon'][0]
+    x1 = planes['rear_flat']['polygon'][2][0]
+    z = planes['rear_flat']['z']['c0']
+    wall = roof['partyParapet']
+    x, top = x0 + wall['width'], z + wall['height']
+    stack = next(f for f in ctx.spec['exterior']['features'] if f['id'] == 'rear_chimney')
+    end = min(p[1] for p in stack['polygon'])
+    m = _Mesh()
+    m.box((x0, y0, z), (x, end, top-.045), 'chimney_render')
+    m.box((x0-.025, y0, top-.045), (x+.025, end, top), 'concrete_insitu')
+    m.prism([(0, 0), (wall['flashing'], 0), (.015, .125), (0, .125)], (x, y0, z), (x, end, z), 'lead_dark')
+    m.pipe([(1.56, 8.65, 8.72), (1.56, 8.65, 8.46), (1.78, 8.65, 8.37),
+            (1.78, 8.65, ctx.roof_z(1.78, 8.65))], .068, 'pipe_black')
+    trim = m.obj(ctx, 'roof.parapet', 'roof', 'trim', solid=True)
+
+    a = roof['aerial']
+    x, y = a['centre']
+    r, h = a['base']/2, z + a['mast']
+    m = _Mesh()
+    metal = 'silver_satin'
+    for i in (-1, 1):
+        for j in (-1, 1):
+            u, v = x + i*r/2, y + j*r/2
+            m.box((u-r/2+.006, v-r/2+.006, z+.012), (u+r/2-.006, v+r/2-.006, z+.064), 'concrete_insitu')
+            m.pipe([(x, y, z+.29), (u, v, z+.068)], .022, metal)
+        m.box((x-r, y+i*.27-.022, z), (x+r, y+i*.27+.022, z+.012), 'steel_black')
+    m.pipe([(x, y, z+.013), (x, y, h)], .046, metal, n=16)
+    m.pipe([(x-.22, y, z+.40), (x-.22, y, z+.98)], .049, 'pipe_black')
+    m.pipe([(x-.22, y, z+.63), (x, y, z+.63), (x+.64, y, z+.63)], .021, metal)
+    m.box((x+.60, y-.034, z+.59), (x+.69, y+.034, z+.67), 'steel_black')
+    for i in range(10):
+        m.pipe([(x, y, z+.26+i*.17), (x, y, z+.28+i*.17)], .054, 'pipe_black')
+    # Directional array, two raked reflector grids and the coax over the side gutter.
+    m.pipe([(x-.48, y, h), (x+.74, y, h)], .027, metal, square=True)
+    for i in range(11):
+        u = x-.28+i*.098
+        m.pipe([(u, y-.13, h), (u, y+.13, h)], .012, metal, n=6)
+        m.box((u-.021, y-.023, h-.022), (u+.021, y+.023, h+.022), 'pipe_black')
+    for i in (-1, 1):
+        for t in (0, .5, 1):
+            u, v = x-.39-.19*t, h+i*.30*t
+            m.pipe([(u, y-.30, v), (u, y+.30, v)], .012, metal, n=6)
+        for j in (-1, 1):
+            m.pipe([(x-.39, y+j*.25, h), (x-.58, y+j*.25, h+i*.30)], .012, metal, n=6)
+    m.pipe([(x+.028, y, h), (x+.028, y, z+.32), (x+.18, y-.21, z+.09),
+            (x+r, y-r, z+.074), (x+r+.09, y-r-.04, z+.009),
+            (x1+.03, a['cableExitY'], z+.009), (x1+.04, a['cableExitY'], z-.18)], .015, 'pipe_black')
+    return [trim, m.obj(ctx, 'roof.aerial', 'roof', 'fit', solid=True, lm='dynamic')]
 
 
 def _chimney(ctx):
@@ -944,6 +1004,8 @@ def build(ctx):
         sills = key.endswith('.sills')
         objs.append(m.obj(ctx, f'facade.{key}', 'facade', 'trim' if sills else 'shell', solid=sills))
     objs += _roof_windows(ctx) + _chimney(ctx) + _pipes(ctx) + _balcony(ctx)
+    if 'aerial' in ctx.spec['roof']:
+        objs += _flat_details(ctx)
     objs = [o for o in objs if o]
     tris = sum(len(p.vertices) - 2 for o in objs for p in o.data.polygons)
     print(f'[envelope] {len(objs)} objects, {tris} triangles')

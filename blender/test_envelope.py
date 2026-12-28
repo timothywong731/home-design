@@ -61,6 +61,12 @@ def tree(sel):
 # ---- tags, names, budget
 names = [o.name for o in objs]
 check(len(set(names)) == len(names), 'object names are not unique')
+if 'aerial' in h.spec['roof']:
+    check('roof.aerial' in names and 'roof.parapet' in names, 'missing flat roof details')
+    flank = next(e for e in h.spec['roof']['eaves'] if e['id'] == 'flank')
+    gutter = bpy.data.objects['roof.flank.gutter']
+    check(abs(max(v.co.z for v in gutter.data.vertices) - flank['gutterZ']) < .005 and
+          abs(gutter.dimensions.y - math.dist(*flank['line'])) < .005, 'wrong flank gutter elevation or length')
 for o in objs:
     check(o['room'] in ('facade', 'roof', 'balcony') and o['level'] == h.level(o['room']) and
           o.name.split('.')[0] == o['room'], f'{o.name}: room / level / name prefix')
