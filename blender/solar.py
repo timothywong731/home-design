@@ -30,6 +30,16 @@ def layout(roof, option):
             yield (south*c-east*s, p['polygon'][0][1]+south*s+east*c, p['z']['c0']), angle
 
 
+def study_layouts(roof):
+    # Intermediate counts use subsets of the checked drawings, favouring the southern row.
+    for name, order in [('spaced', [5, 6, 4, 1, 3, 2]), ('eight', [1, 3, 4, 5, 6, 7, 8, 2]),
+                        ('ten', [1, 2, 3, 4, 6, 7, 8, 9, 10, 5]), ('capacity', [*range(2, 13), 1])]:
+        positions = [p for p, _ in layout(roof, name)]
+        assert sorted(order) == list(range(1, len(positions)+1))
+        for count in range(1 if name == 'spaced' else len(order)-1, len(order)+1):
+            yield count, [positions[i-1] for i in sorted(order[:count])]
+
+
 def module(house):
     from lib import envelope as E
     E.FALLBACK.update(pv_cell=('#172637', .24), pv_grid=('#58636C', .38), pv_frame=('#17191D', .32))

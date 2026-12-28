@@ -55,6 +55,23 @@ These outputs assume 14% other losses and no inverter cap. Eight panels produce 
 * Wind is scaled from 10 m to 8.87 m roof height plus 0.25 m using a power-law exponent of 0.22. The [Faiman model](https://pvlib-python.readthedocs.io/en/stable/reference/generated/pvlib.temperature.faiman.html) estimates module temperature as air temperature plus plane irradiance divided by (25 + 6.84 × wind speed in m/s). Assumed power coefficient −0.30%/°C relative to 25 °C. Array power scales with mean irradiance and temperature. Partial shade across individual cells, strings and bypass diodes can cause additional loss.
 * The browser applies other losses and then clips each historical hour to the optional AC limit before averaging. Shading loss compares pre-clipping generation with the same unobstructed system. The chart for a calendar day averages the same hours across ten years. Sub-hourly clipping, tree growth, distant obstructions, snow, degradation and site-specific wind are unresolved. These estimates have no calibration against measured generation.
 
+## Battery and savings
+
+Open `?solar=cost` to start with the [Anker UK eight-panel offer](https://www.ankersolix.com/uk/products/ae103?o_c=&s_installService=HIGB00000&s_main=BE1032Z3&s_panel=BUNDLE-A5553412-8&varId=53468034597200). On 28 December 2026 the configurator showed £3,798 for the Solarbank 4 E5000 Pro, one BP5000 and eight RS50S panels, plus £899 for standard hardwiring. Four [two-panel flat mounts](https://www.ankersolix.com/uk/products/b5605341?variant=53447840694608) at £79 bring this to £5,013 before fitting, extra cables and site work. Sale prices, multi-buy eligibility and availability can change. The browser uses a fixed snapshot.
+
+| Included BP5000s | No panels | 2 | 4 | 6 | 8 |
+|---|---:|---:|---:|---:|---:|
+| 0 | £1,599 | £2,049 | £2,299 | £2,599 | £2,899 |
+| 1 | £2,898 | £3,198 | £3,398 | £3,598 | £3,798 |
+
+The pricing and lifetime calculations adapt the smart-home calculator. For each of 72 combinations the model compares one bundle plus [single panels or pairs](https://www.ankersolix.com/uk/products/a5553411?variant=53715820839248) and [expansion batteries](https://www.ankersolix.com/uk/products/ae1033z1-85-uk-pps). Where buying one spare panel costs less, the roof shows only the number in use. Override the kit quote separately per combination. Installation and extras apply to every combination. Counts between the four illustrated layouts use subsets with their own ray tests. Check the electrical design, especially for small arrays and more than eight panels.
+
+The example uses 4,100 kWh/year at 26p/kWh with a winter-weighted morning and evening pattern. Exports earn zero until a rate is entered. Check eligibility and terms with the supplier under the [Smart Export Guarantee](https://www.ofgem.gov.uk/environmental-and-social-schemes/smart-export-guarantee-seg). To replay private usage, load a full year of smart-home half-hourly CSV data or save its local `/api/battery?aspect=0&tilt=20` JSON response. Complete JSON import rates are optional. The browser aligns UTC month/day/time, omits 29 February, fills a missing day in a rolling leap year from the following day and rescales to the requested annual total. Data stays in memory in the current tab.
+
+The controller prioritises demand, charging, then export. It splits each weather hour equally and replays the same demand profile over each of ten historical years starting at reserve. All panels share the array's mean illumination. Each of four solar inputs clips at 1.25 kW before other losses. Battery charging can capture surplus above the shared 2.5 kW AC limit. The rate for charging storage is assumed to be 2.5 kW. The optional cheap window charges from the grid between midnight and 05:00 GMT if the rate spread covers round-trip losses. File tariffs price solar-led dispatch without predictive arbitrage. No battery exports. Generation charts show array potential separately from this dispatch.
+
+Savings compare net variable bills against the same tariff without the kit. Standing charges cancel. Payback interpolates the year when undiscounted cash flow recovers cost. Discounted net benefit subtracts upfront cost from the present value of savings. The model attributes solar savings to a reference system without storage at the same output cap, then applies separate annual fade factors to solar and incremental storage benefits. This is a financial approximation. It excludes replacements, repairs, finance and changes in household use.
+
 ## Rebuild locally
 
 The house represents existing conditions. Solar proposals load separately. Use Blender 5.1 from the repository root. The yield script downloads the weather once to `build/solar/era5.json` and writes the study model and hourly series to `docs/assets`.
@@ -66,6 +83,7 @@ $B = 'C:\Program Files\Blender Foundation\Blender 5.1\blender.exe'
 & $B -b --factory-startup build/roof/existing.blend --python-exit-code 1 --python blender/solar_yield.py
 python tools/plan/roof.py
 Copy-Item build/roof/roof-study.pdf docs/assets/roof-study.pdf
+node docs/test/solar-cost.test.mjs
 node docs/test/e2e.mjs --only solar
 node tools/gate/test_gate.mjs
 ```

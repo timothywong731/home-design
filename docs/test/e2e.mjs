@@ -1624,6 +1624,38 @@ if (run('solar') && !ASSETS && SCHEMA === 2) {
   const { ctx, page } = await open({ viewport: { width: 1440, height: 900 } }, '?solar=1');
   await page.waitForSelector('#pv-body');
   await shot(page, 'solar.png');
+  await page.click('#pv-savings');
+  await page.waitForSelector('#pv-matrix tr:last-child td:last-child button:enabled');
+  check(await page.innerText('#pv-cost') === '£5,013' && await page.innerText('#pv-saving') === '£707', 'Anker 8-panel offer plus mounts and example savings');
+  await shot(page, 'solar-money.png');
+  await page.locator('#pv-comparison summary').click();
+  await page.fill('[name=fit]', '600');
+  await page.waitForFunction(()=>document.querySelector('#pv-cost').textContent==='£5,613');
+  await page.fill('[name=sell]', '10');
+  await page.waitForFunction(()=>document.querySelector('#pv-saving').textContent==='£806');
+  await shot(page,'solar-prices.png');
+  await page.locator('#pv-matrix').scrollIntoViewIfNeeded();
+  await shot(page,'solar-comparison.png');
+  await page.locator('#pv-matrix tbody tr').nth(3).locator('button').nth(8).click();
+  check(await page.inputValue('#pv-count')==='9' && await page.inputValue('#pv-pack')==='3' &&
+    await page.evaluate(()=>window.viewer.scene.getObjectByName('solar-preview').children.length===9), 'matrix selects nine panels and three expansions on the house');
+  await page.setInputFiles('#pv-file',{name:'example.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({
+    from:Date.UTC(2025,0,1),load:Array(17520).fill(.25),tariffs:{current:{values:Array(17520).fill(20)}}
+  }))});
+  await page.waitForFunction(()=>document.querySelector('#pv-source').textContent.includes('File rates'));
+  check(await page.inputValue('[name=usage]')==='4380' && (await page.innerText('#pv-bill')).startsWith('£876'), 'smart-home load and rate file');
+  await page.fill('[name=quote]','5200');
+  await page.waitForFunction(()=>document.querySelector('#pv-cost').textContent==='£7,094');
+  await page.click('#pv-defaults');
+  await page.selectOption('#pv-pack','1');
+  await page.selectOption('#pv-count','8');
+  await page.locator('#pv-comparison summary').click();
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('#solar').evaluate(el=>el.scrollTop=0);
+  await shot(page,'solar-money-phone.png');
+  check(await page.locator('#solar').evaluate(el => el.scrollWidth <= el.clientWidth), 'mobile savings comparison fits');
+  await page.setViewportSize({width:1440,height:900});
+  await page.click('#pv-generation');
   await page.click('#pv-play');
   await page.waitForFunction(() => +document.querySelector('#pv-hour').value >= 4 && document.querySelector('#pv-play').textContent === 'Pause');
   await page.click('#pv-play');

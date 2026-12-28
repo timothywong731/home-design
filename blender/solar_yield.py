@@ -12,7 +12,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import ctx, materials
-from solar import ROOT, ROWS, WIDTH, HEIGHT, C, S, layout, module
+from solar import ROOT, WIDTH, HEIGHT, C, S, study_layouts, module
 
 ASSETS = ROOT / 'docs/assets'
 WEATHER = ROOT / 'build/solar/era5.json'
@@ -139,13 +139,11 @@ result = dict(height=height, elevation=elevation, angle=angle, rays=rays.round(5
               temp=temp.mean(0).round(1).tolist(), wind=wind.mean(0).round(1).tolist(),
               cloud=cloud.mean(0).round().astype(int).tolist(), open=base.ravel().tolist(), layouts={})
 print('Unshaded AC kWh/kWp at 14% losses', base.sum()*.86/5000, flush=True)
-for option in ROWS:
-    centres = [p for p, _ in layout(roof, option)]
-    count = len(centres)
+for count, centres in study_layouts(roof):
     beam, diffuse = visibility(objects, centres, angle, rays, incidence)
     dc = watts(count, beam, diffuse)
     assert np.all(dc >= 0) and np.all(dc <= (base+1)*count) and 0 < diffuse <= 1
-    print(option, 'sky', diffuse, 'AC kWh at 14% losses', dc.sum()*.86/10000, flush=True)
+    print(count, 'sky', diffuse, 'AC kWh at 14% losses', dc.sum()*.86/10000, flush=True)
     result['layouts'][count] = dict(centres=centres, sky=round(float(diffuse), 4), dc=dc.ravel().tolist(),
                                    shade=np.where(incidence > 0, np.rint(100*(1-beam)), 0).astype(int).tolist())
 export_scene(house, objects)

@@ -66,7 +66,9 @@ for (const [sel, magic] of [['#dl-pdf', '%PDF'], ['#dl-dxf', '  0']]) {   // the
 
 await page.click('#btn-solar');
 await page.waitForSelector('#pv-body');
-check(await page.textContent('#pv-year') === '5,746', 'solar geometry and hourly data load through the gate');
+check(await page.textContent('#pv-year') === '4,049', 'solar geometry and hourly data load through the gate');
+await page.click('#pv-savings');
+check(await page.textContent('#pv-cost') === '£5,013', 'battery quote through the gate');
 const [study] = await Promise.all([page.waitForEvent('download'), page.click('.pv-plan')]);
 check((await readFile(await study.path())).subarray(0, 4).toString() === '%PDF', 'solar plans download as a readable PDF');
 await page.reload();

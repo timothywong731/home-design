@@ -8,14 +8,14 @@
 <meta name="theme-color" content="#121417">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 7.5L8 2l6 5.5V14H2z' fill='none' stroke='%23d2a86a' stroke-width='1.5'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="solar.css">
+<link rel="stylesheet" href="solar.css?v=kit">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
 } }
 </script>
-<script type="module" src="js/main.js?v=solar1"></script>
+<script type="module" src="js/main.js?v=kit"></script>
 </head>
 <body>
 <canvas id="scene" tabindex="0" aria-label="3D view of the house. W A S D or arrow keys move, drag to look around, double-click to walk somewhere, click or Space to open doors and switch things."></canvas>
@@ -210,7 +210,11 @@
   <div id="pv-body" hidden>
     <div class="pv-controls">
       <div id="pv-layouts" role="group" aria-label="Panel layout"></div>
-      <span>500 W RS50S &nbsp;·&nbsp; South facing &nbsp;·&nbsp; 20° tilt</span>
+      <label>Panels <select id="pv-count"></select></label>
+      <div class="seg" role="group" aria-label="Solar analysis">
+        <button id="pv-generation" aria-pressed="true">Generation</button>
+        <button id="pv-savings" aria-pressed="false">Battery &amp; savings</button>
+      </div>
     </div>
     <div class="pv-grid">
       <section>
@@ -234,12 +238,13 @@
           </div>
           <div id="pv-curve">
             <svg viewBox="0 0 480 80" preserveAspectRatio="none" aria-hidden="true">
-              <path id="pv-area"/><path id="pv-clear"/><path id="pv-path"/><path id="pv-mark"/>
+              <path id="pv-area"/><path id="pv-clear"/><path id="pv-path"/><path id="pv-soc"/><path id="pv-mark"/>
             </svg>
             <input id="pv-hour" type="range" min="0" max="23" value="12" aria-label="Hour in GMT">
           </div>
           <div class="pv-line"><span id="pv-time"></span><strong id="pv-power"></strong></div>
           <p id="pv-reference"></p>
+          <p id="pv-charge"></p>
           <p id="pv-weather">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 11V4a2 2 0 0 1 4 0v7a4 4 0 1 1-4 0ZM10 8v7"/></svg><span></span>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7h9a2.5 2.5 0 1 0-2.5-2.5M2 10h14a2 2 0 1 0-2-2M2 13h9a2.5 2.5 0 1 1-2.5 2.5"/></svg><span></span>
@@ -248,7 +253,8 @@
         </div>
       </section>
       <section class="pv-results">
-        <div class="pv-line"><span>Estimated AC generation</span><strong id="pv-size"></strong></div>
+        <p>500 W RS50S · South facing · 20° tilt</p>
+        <div class="pv-line"><span>Array output before storage</span><strong id="pv-size"></strong></div>
         <div class="pv-total"><b id="pv-year"></b> kWh / year</div>
         <p id="pv-range"></p>
         <div class="pv-line"><span>Monthly output</span><strong id="pv-monthly"></strong></div>
@@ -257,15 +263,78 @@
         <div class="pv-line"><span>Inverter clipping</span><strong id="pv-clip"></strong></div>
         <label class="pv-line">Inverter limit <select id="pv-limit">
           <option value="0">No cap</option><option>0.8</option><option>1.6</option><option>2.4</option>
-          <option>3</option><option>3.68</option><option>4</option><option>5</option><option>6</option>
+          <option>2.5</option><option>3</option><option>3.68</option><option>4</option><option>5</option><option>6</option>
         </select></label>
         <label class="pv-line">Other losses <input id="pv-loss" type="range" min="0" max="30" value="14"><output for="pv-loss"></output></label>
         <p id="pv-margin"></p>
       </section>
+      <section id="pv-money" class="pv-results" hidden>
+        <label class="pv-line">Solarbank 4 E5000 Pro <select id="pv-pack"></select></label>
+        <p id="pv-capacity"></p>
+        <div class="pv-total" aria-live="polite"><b id="pv-saving"></b> / year</div>
+        <p id="pv-split"></p>
+        <div class="pv-line">Annual unit charges, net <strong id="pv-bill"></strong></div>
+        <div id="pv-flow"><i></i></div>
+        <p id="pv-grid-use"></p>
+        <p id="pv-export"></p>
+        <div class="pv-line">Upfront cost <strong id="pv-cost"></strong></div>
+        <p id="pv-parts"></p>
+        <div class="pv-line">Payback <strong id="pv-payback"></strong></div>
+        <div class="pv-line"><span id="pv-period"></span><strong id="pv-net"></strong></div>
+        <p id="pv-delta"></p>
+        <p id="pv-caution"></p>
+        <form id="pv-rates" class="pv-fields">
+          <label>Home kWh/yr<input name="usage" type="number" min="1" max="100000" value="4100"></label>
+          <label>Import p/kWh<input name="rate" type="number" min="0" max="500" step="any" value="26"></label>
+          <label>Export p/kWh<input name="sell" type="number" min="0" max="500" step="any" value="0"></label>
+        </form>
+        <p id="pv-source"></p>
+      </section>
+    </div>
+    <div id="pv-comparison" hidden>
+      <details>
+        <summary>Prices, fitting, tariff and battery settings</summary>
+        <form id="pv-settings">
+          <div class="pv-fields">
+            <label>Kit quote £<input type="number" name="quote" min="0" max="1000000" step="any"></label>
+            <label>BP5000 extra £<input type="number" name="module" value="1299" min="0" max="100000" step="any"></label>
+            <label>Panel pair £<input type="number" name="pair" value="498" min="0" max="10000" step="any"></label>
+            <label>Single panel £<input type="number" name="single" value="249" min="0" max="10000" step="any"></label>
+            <label>Mount pair £<input type="number" name="mount" value="79" min="0" max="10000" step="any"></label>
+            <label>Hardwiring £<input type="number" name="install" value="899" min="0" max="100000" step="any"></label>
+            <label>Roof fitting £<input type="number" name="fit" value="0" min="0" max="100000" step="any"></label>
+            <label>Cables &amp; extras £<input type="number" name="extras" value="0" min="0" max="100000" step="any"></label>
+          </div>
+          <p><a href="https://www.ankersolix.com/uk/products/ae103?o_c=&amp;s_installService=HIGB00000&amp;s_main=BE1032Z3&amp;s_panel=BUNDLE-A5553412-8&amp;varId=53468034597200" target="_blank" rel="noopener noreferrer">Anker UK kit</a> and <a href="https://www.ankersolix.com/uk/products/b5605341?variant=53447840694608" target="_blank" rel="noopener noreferrer">flat mounts</a> checked 28 Dec 2026. Kit quote overrides panels and batteries for the selected combination only. Clear it to use bundle pricing. Check discount eligibility and add your own fitting and cable costs.</p>
+          <div class="pv-fields">
+            <label>Import tariff<select name="tariff"><option value="flat">Flat rate</option><option value="night">00–05 GMT cheap</option><option value="meter" disabled>File rates</option></select></label>
+            <label>Night p/kWh<input type="number" name="night" value="8" min="0" max="500" step="any"></label>
+            <label>Export limit kW<input type="number" name="exportLimit" value="2.5" min="0" max="2.5" step="any"></label>
+            <label>Reserve %<input type="number" name="reserve" value="5" min="0" max="95" step="any"></label>
+            <label>Round trip %<input type="number" name="efficiency" value="90" min="50" max="100" step="any"></label>
+            <label>Standby W<input type="number" name="standby" value="15" min="0" max="500" step="any"></label>
+            <label>Years<input type="number" name="years" value="10" min="1" max="30"></label>
+            <label>Discount %/yr<input type="number" name="discount" value="3" min="0" max="50" step="any"></label>
+            <label>Tariff rise %/yr<input type="number" name="growth" value="2" min="-20" max="30" step="any"></label>
+            <label>Storage fade %/yr<input type="number" name="fade" value="2" min="0" max="20" step="any"></label>
+            <label>Panel fade %/yr<input type="number" name="pvFade" value="0.5" min="0" max="10" step="any"></label>
+          </div>
+          <p>Load a full year of half-hourly electricity use from the smart-home CSV export or its <code>/api/battery</code> JSON response. JSON can also include import rates. The file stays in this tab. Changing home kWh rescales the profile.</p>
+          <div class="pv-file"><input aria-label="Smart-home CSV or JSON" type="file" accept=".csv,.json" id="pv-file"><button type="button" id="pv-defaults">Reset assumptions</button></div>
+          <p id="pv-file-note" role="status"></p>
+        </form>
+      </details>
+      <div class="pv-line"><strong id="pv-matrix-title"></strong><span>BP5000s × panels</span></div>
+      <p id="pv-best"></p>
+      <div id="pv-matrix" tabindex="0" role="region" aria-label="Compare net benefit by expansion batteries and panels"></div>
+      <p>Choose a value to see that layout. Green shows a gain, rust shows a loss. Each value includes the upfront costs above.</p>
     </div>
     <label class="pv-keep"><input id="pv-keep" type="checkbox" checked> Show selected panels in the walkthrough</label>
     <details>
       <summary>Weather, shading and assumptions</summary>
+      <p>Generation shows the roof alone. The battery calculation uses the same ten years of shaded sunlight, split into half hours, with four 1.25 kW solar inputs and a shared 2.5 kW AC limit or the lower limit you select. It assumes the high-output mode is enabled. Check eligibility and panel compatibility with your installer. Intermediate counts use subsets of the four drawings.</p>
+      <p>Solar first supplies demand, then charges storage, then exports. The cheap night option also fills storage from the grid when the price spread covers losses. File rates use solar charging only. Standing charges cancel against the same tariff. Export earnings require an eligible <a href="https://www.ofgem.gov.uk/environmental-and-social-schemes/smart-export-guarantee-seg" target="_blank" rel="noopener noreferrer">export agreement</a>.</p>
+      <p>Payback uses cumulative cash savings. Net benefit discounts those savings and subtracts upfront cost. Panel and storage benefits fade separately. Hardware replacement, servicing, finance and roof repairs are excluded. The battery line shows average charge at the end of each hour, from empty to full.</p>
       <p>Hourly <a href="https://open-meteo.com/en/docs/historical-weather-api" target="_blank" rel="noopener">Open-Meteo / ERA5</a> data for West London, 2015–2024. The charts average the same calendar hours across ten years, omitting 29 February. Times are GMT throughout. Add one hour during British Summer Time. Weather and output are historical estimates, not a forecast.</p>
       <p id="pv-method"></p>
       <p>The compass traces the day’s sun path from east to west. Its centre is directly overhead. Lighting illustrates mean cloud cover and sun height. Shadows show the direct beam at the middle of each hour. The full house preview keeps the walkthrough’s fixed lighting.</p>

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { estimate, days, start } from './solar-energy.js';
+import { savings } from './solar-savings.js';
 
 const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const integer = (v) => Math.round(v).toLocaleString('en-GB');
@@ -102,16 +103,19 @@ function roofView(box, model, data, preview, env) {
 
 export async function initSolar(dialog, loader, preview, env) {
   const $ = sel => dialog.querySelector(sel);
-  const [data, glb] = await Promise.all([fetch('assets/solar.json').then(r => r.json()), loader.loadAsync('assets/solar.glb')]);
+  const [data, glb] = await Promise.all([fetch('assets/solar.json?v=kit').then(r => r.json()), loader.loadAsync('assets/solar.glb')]);
   const view = roofView($('#pv-view'), glb.scene, data, preview, env);
   const month = $('#pv-month'), day = $('#pv-day'), hour = $('#pv-hour');
   const limit = $('#pv-limit'), loss = $('#pv-loss');
   const counts = [12, 10, 8, 6], results = {};
-  let count = 12;
+  const picker = $('#pv-count');
+  for (const n of Object.keys(data.layouts)) picker.add(new Option(n,n));
+  const costs = savings($,data,select);
+  let count = 8;
   const choices = counts.map(n => {
     const b = document.createElement('button');
     b.innerHTML = `<b>${n} panels</b><span></span>`;
-    b.onclick = () => { count = n; select(); };
+    b.onclick = () => select(n);
     $('#pv-layouts').append(b);
     return b;
   });
@@ -142,6 +146,7 @@ export async function initSolar(dialog, loader, preview, env) {
     const weather = [data.temp[i]+' °C air', data.wind[i]+' m/s wind', data.cloud[i]+'% cloud'];
     $('#pv-weather').querySelectorAll('span').forEach((el,j) => el.textContent = weather[j]);
     view(count, i);
+    costs.hour(i);
   }
   function profile() {
     const from = start[+month.value] + (+day.value-1)*24;
@@ -166,7 +171,11 @@ export async function initSolar(dialog, loader, preview, env) {
     $('#pv-monthly').textContent = months[m]+' · '+integer(results[count].monthly[m])+' kWh';
     profile();
   }
-  function select() {
+  function select(n=count, rebuild=false) {
+    count = n;
+    picker.value = n;
+    results[n] ??= estimate(data,n,+loss.value,+limit.value);
+    costs.update(n,rebuild);
     choices.forEach((b,i) => b.setAttribute('aria-pressed', counts[i] === count));
     const { annual, monthly, mean, shade, clip } = results[count];
     $('#pv-size').textContent = count/2+' kWp';
@@ -174,7 +183,8 @@ export async function initSolar(dialog, loader, preview, env) {
     $('#pv-range').textContent = `2015–2024 range   ${integer(Math.min(...annual))}–${integer(Math.max(...annual))} kWh`;
     $('#pv-shade').textContent = (shade*100).toFixed(1)+'%';
     $('#pv-clip').textContent = integer(clip)+' kWh / year';
-    $('#pv-margin').textContent = `${count*28} kg of panels · Approx. ${({12:13,10:21,8:26,6:40})[count]} cm to nearest edge. Installation subject to site checks.`;
+    const edge = [0,57,57,53,40,40,40,26,26,21,21,13,13][count];
+    $('#pv-margin').textContent = `${count*28} kg of panels · Approx. ${edge} cm to nearest edge. Installation subject to site checks.`;
     bars.forEach((b,m) => {
       b.title = months[m]+' · '+integer(monthly[m])+' kWh';
       b.setAttribute('aria-label', b.title);
@@ -183,13 +193,25 @@ export async function initSolar(dialog, loader, preview, env) {
     calendar();
   }
   function calculate() {
+    for (const n in results) delete results[n];
     $('output').textContent = loss.value+'%';
     counts.forEach((n, i) => {
       results[n] = estimate(data, n, +loss.value, +limit.value);
       choices[i].lastChild.textContent = integer(results[n].mean)+' kWh/yr';
     });
+    select(count,true);
+  }
+  picker.onchange = () => select(+picker.value);
+  function mode(showCosts) {
+    $('#pv-generation').setAttribute('aria-pressed',!showCosts);
+    $('#pv-savings').setAttribute('aria-pressed',showCosts);
+    $('#pv-money').hidden = $('#pv-comparison').hidden = !showCosts;
+    $('.pv-results').hidden = showCosts;
+    dialog.classList.toggle('costs',showCosts);
     select();
   }
+  $('#pv-generation').onclick = () => mode(false);
+  $('#pv-savings').onclick = () => mode(true);
   $('#pv-method').textContent = `The roof is ${data.height} m above floor level. Rays from 192 points on each module test the other rows, aerial, parapet, roof, chimney and neighbouring buildings. Direct light and diffuse sky are treated separately, with 20% ground reflectance. Air temperature and wind at module height affect cell temperature. Power changes by an assumed −0.30% per °C above 25 °C.`;
   loss.oninput = limit.onchange = calculate;
   month.onchange = calendar;
@@ -218,4 +240,5 @@ export async function initSolar(dialog, loader, preview, env) {
   $('#pv-status').hidden = true;
   $('#pv-body').hidden = false;
   calculate();
+  if (new URLSearchParams(location.search).get('solar') === 'cost') mode(true);
 }

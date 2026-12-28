@@ -1196,7 +1196,7 @@ if (house?.roof?.aerial) {
     if (loading || !$('#pv-body').hidden) return;
     loading = true;
     try {
-      const { initSolar } = await import('./solar.js');
+      const { initSolar } = await import('./solar.js?v=kit');
       await initSolar(solar, loader, solarPreview, roomEnv);
       scene.add(solarPreview);
       $('#pv-keep').onchange = dollVis;

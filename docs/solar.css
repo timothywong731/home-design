@@ -67,15 +67,53 @@
 #solar details p { margin-top: 9px; max-width: 85ch; }
 #solar a { color: var(--water); text-underline-offset: 3px; }
 .pv-plan { display: inline-block; margin-top: 10px; }
+#pv-charge, #pv-soc { display: none; }
+.costs #pv-charge, .costs #pv-soc { display: block; }
+#pv-soc { fill: none; stroke: #d7b6f8; stroke-width: 1.6; }
+#solar #pv-charge { color: #d7b6f8; font-size: 12px; }
+#pv-charge::before { content: ""; display: inline-block; width: 19px; margin: 0 6px 3px 0; border-top: 2px solid; }
+#pv-money .pv-total { margin-top: 10px; }
+#pv-money p { font-size: 12.5px; }
+#pv-money #pv-split { margin-bottom: 12px; }
+#pv-money.invalid #pv-split ~ :not(form,#pv-source) { display: none; }
+#pv-money #pv-delta { margin: 2px 0 8px; }
+#pv-flow { height: 6px; border-radius: 5px; background: #42565c; overflow: hidden; }
+#pv-flow i { display: block; height: 100%; background: var(--water); }
+#pv-money #pv-grid-use { margin-top: 6px; }
+#pv-money #pv-export, #pv-money #pv-caution { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+#pv-money #pv-caution { color: #e8c593; }
+#pv-net { color: var(--water) !important; }
+#pv-comparison summary { color: var(--sun); font-weight: 600; }
+#pv-comparison details { margin: 14px 0; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.pv-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(144px,1fr)); gap: 10px; margin: 10px 0; }
+#pv-rates { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.pv-fields label { font-size: 12px; color: #cad7d9; }
+#solar .pv-fields input, #solar .pv-fields select { background: #233138; color: white; font: 14px system-ui; display: block; margin-top: 5px; width: 100%; height: 34px; border: 1px solid #495961; padding: 5px 8px; border-radius: 5px; }
+#solar .pv-fields input:disabled { opacity: .5; }
+#solar .pv-fields input:invalid { border-color: #fa9f7b; }
+.pv-file { margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.pv-file input { max-width: 100%; }
+#pv-matrix { margin: 8px 0; overflow-x: auto; }
+#pv-matrix table { width: 100%; border-spacing: 3px; font-size: 12px; }
+#pv-matrix th { color: #bbcbce; font-weight: 500; }
+#pv-matrix th:first-child { position: sticky; left: 0; background: #182126; min-width: 40px; }
+#pv-matrix td { padding: 0; min-width: 65px; }
+#pv-matrix button { width: 100%; padding: 0 3px; font-size: 12px; justify-content: center; border: 0; color: #f0f3f2; border-radius: 3px; }
+#pv-matrix button:is(:hover,[aria-pressed=true]) { box-shadow: inset 0 0 0 2px var(--sun); }
+#pv-matrix button:disabled { opacity: .4; }
 @media (max-width: 920px) {
   .pv-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
-  .pv-controls { align-items: start; flex-direction: column; }
+  .pv-controls { flex-wrap: wrap; }
   #pv-layouts { width: 100%; }
   #pv-layouts button { flex: 1; align-items: center; min-width: 0; padding: 8px 0; }
   #pv-view { width: 100%; height: auto; aspect-ratio: 1.8; }
   #solar .pv-results { border-top: 1px solid var(--line); padding-top: 10px; }
 }
 @media (max-width: 580px) {
+  .pv-controls .seg button { padding: 0 7px; font-size: 12px; }
+  #pv-comparison .pv-line { flex-wrap: wrap; gap: 2px; }
+  #pv-rates { gap: 6px; }
+  .pv-fields label { font-size: 11px; }
   #solar { max-width: 100vw; width: 100%; max-height: 100dvh; border: 0; border-radius: 0; }
   #solar .dlg-head, #pv-body { padding: 12px; }
   #pv-layouts { gap: 4px; }
