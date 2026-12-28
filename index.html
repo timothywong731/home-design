@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>House Walkthrough</title>
+<meta name="description" content="Interactive 3D walkthrough of a Victorian terrace house and garden with linked CAD floor plans.">
+<meta name="theme-color" content="#121417">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 7.5L8 2l6 5.5V14H2z' fill='none' stroke='%23d2a86a' stroke-width='1.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="solar.css?v=kit">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+} }
+</script>
+<script type="module" src="js/main.js?v=kit"></script>
+</head>
+<body>
+<canvas id="scene" tabindex="0" aria-label="3D view of the house. W A S D or arrow keys move, drag to look around, double-click to walk somewhere, click or Space to open doors and switch things."></canvas>
+
+<div id="loader" role="status" aria-live="polite">
+  <div class="loader-card">
+    <div class="loader-kicker">House and garden</div>
+    <div class="loader-title">3D walkthrough</div>
+    <form id="gate" hidden>
+      <label for="gate-pw">This walkthrough is private. Enter the password.</label>
+      <div class="gate-row"><input id="gate-pw" type="password" autocomplete="current-password" required><button type="submit">Open</button></div>
+      <div id="gate-msg" role="alert"></div>
+    </form>
+    <div class="bar" aria-hidden="true"><span id="bar"></span></div>
+    <div id="loader-msg">Loading…</div>
+  </div>
+</div>
+
+<header id="topbar">
+  <div class="brand"><b>House</b><span>3D walkthrough</span></div>
+  <nav id="rooms" aria-label="Go to room"></nav>
+  <div class="tools">
+    <div class="seg" role="group" aria-label="View mode">
+      <button id="mode-walk" type="button" aria-pressed="true" title="Walk (O toggles)">Walk</button>
+      <button id="mode-orbit" type="button" aria-pressed="false" title="Dollhouse (O toggles)">Dollhouse</button>
+    </div>
+    <button id="btn-look" type="button" class="icon" aria-pressed="false" aria-label="Mouse-look" title="Mouse-look (L, Esc releases)">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>
+    </button>
+    <button id="btn-cats" type="button" class="icon" hidden aria-label="Visit Mitchell and Cameron" title="Find Mitchell and Cameron · Click a cat to hunt">
+      <svg viewBox="0 0 40 40" aria-hidden="true" fill="currentColor"><use href="#paw"/></svg>
+    </button>
+    <button id="btn-games" type="button" class="icon" hidden aria-label="Table games" title="Living room · Table games">
+      <svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><rect x="2" y="2" width="16" height="16" rx="4" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="6.3" cy="6.3" r="1.5"/><circle cx="10" cy="10" r="1.5"/><circle cx="13.7" cy="13.7" r="1.5"/></svg>
+    </button>
+    <button id="btn-solar" type="button" hidden aria-label="Solar calculator" title="Solar calculator">
+      <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10" cy="10" r="4"/><path d="M10 1v2m0 14v2M1 10h2m14 0h2M3.6 3.6 5 5m10 10 1.4 1.4M3.6 16.4 5 15M15 5l1.4-1.4"/></svg>
+      <span>Solar</span>
+    </button>
+    <button id="btn-gallery" type="button" hidden>Renders</button>
+    <button id="btn-help" type="button" class="icon" aria-label="Controls and help" title="Controls (?)">?</button>
+  </div>
+</header>
+
+<section id="plan" aria-label="Floor plans and sections">
+  <div class="plan-head">
+    <button id="plan-toggle" type="button" class="plan-name" aria-expanded="true" aria-controls="plan-body" title="Show / hide plan (P)">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+      <span>Plan</span>
+    </button>
+    <span id="plan-room" aria-live="polite"></span>
+    <div class="plan-tools">
+      <button id="plan-theme" type="button" class="icon" aria-pressed="false" title="Paper / model space" aria-label="Toggle paper theme">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor"/></svg>
+      </button>
+      <button id="plan-fit" type="button" class="icon" title="Fit drawing (0)" aria-label="Fit drawing">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+      </button>
+      <button id="plan-max" type="button" class="icon" aria-pressed="false" title="Full screen plan" aria-label="Full screen plan">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2H14v4.5M14 2l-5 5M6.5 14H2V9.5M2 14l5-5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="plan-tabs" class="plan-tabs" role="group" aria-label="Plan sheet" hidden></div>
+  <div id="plan-body" class="plan-body">
+    <canvas id="plan-canvas" tabindex="0" aria-label="Floor plan or cross-section. On a plan, click or tap to move there. Drag to pan, wheel or pinch to zoom, + - 0 keys."></canvas>
+    <div class="plan-empty" hidden>Floor plan not available yet.</div>
+  </div>
+  <div class="plan-foot">
+    <span id="plan-title">GROUND FLOOR PLAN</span>
+    <span id="plan-xy"></span>
+    <span class="dl">
+      <a id="dl-dxf" href="assets/house-plans.dxf" download title="AutoCAD DXF: plans and cross-sections, millimetres, true scale">DXF</a>
+      <a id="dl-pdf" href="assets/house-plans.pdf" download title="Vector PDF: one A3 sheet per plan and cross-section">PDF</a>
+    </span>
+  </div>
+</section>
+
+<div id="dh-levels" class="seg" role="group" aria-label="Dollhouse level" hidden></div>
+<div id="chip" role="status" aria-live="polite" hidden></div>
+<div id="fade" aria-hidden="true"></div>
+<div id="pad" aria-hidden="true"><div id="pad-knob"></div></div>
+<div id="hint" aria-hidden="true"></div>
+<div id="ix-tip" role="status" aria-live="polite" hidden></div>
+<div id="crosshair" aria-hidden="true"></div>
+<dialog id="game-menu" aria-label="Living room games">
+  <div class="dlg-head">Living room games<button class="icon" aria-label="Close">×</button></div>
+  <button data-game="solitaire">Marble solitaire <small>Solo</small></button>
+  <button data-game="xiangqi">Chinese chess <small>Play against AI</small></button>
+  <button data-game="domino">Dominoes <small>Play against AI</small></button>
+</dialog>
+<dialog id="table" aria-labelledby="game-title">
+  <header>
+    <div><small id="game-info"></small><h2 id="game-title"></h2></div>
+    <button id="undo">Undo</button><button id="new-game">New game</button><button id="leave-table" title="Exit game (Esc)">Exit</button>
+  </header>
+  <div id="board"></div>
+  <div id="difficulty">
+    <small>Play against AI</small>
+    <h3>Choose difficulty</h3>
+    <p></p>
+    <button>Easy</button><button>Medium</button><button>Hard</button>
+  </div>
+  <footer>
+    <div id="game-note" role="status"></div>
+    <div id="ends"></div>
+    <div id="rack"></div>
+  </footer>
+</dialog>
+
+<section id="hunt" aria-label="Mouse hunt" hidden>
+  <div class="hunt-score">
+    <svg viewBox="0 0 40 40" aria-hidden="true" fill="currentColor">
+      <g id="paw">
+      <ellipse cx="6" cy="16" rx="4" ry="6" transform="rotate(-22 6 16)"/><ellipse cx="15" cy="9" rx="4" ry="6"/>
+      <ellipse cx="25" cy="9" rx="4" ry="6"/><ellipse cx="34" cy="16" rx="4" ry="6" transform="rotate(22 34 16)"/>
+      <path d="M8 28 Q20 6 32 28 C38 41 24 34 20 34 S2 41 8 28"/>
+      </g>
+    </svg>
+    <div><b id="hunter"></b><span><strong id="caught"></strong> caught</span></div>
+  </div>
+  <time id="clock"></time>
+  <button id="leave-hunt" type="button"><span>Q · </span>Exit hunt</button>
+  <div id="reticle"><div id="bearing"></div><span id="distance"></span></div>
+  <strong id="reward" hidden>+1 caught</strong>
+  <div id="hunt-help">
+    <span>WASD move &nbsp; Shift sprint &nbsp; Click or Space pounce &nbsp; E open doors &nbsp; Q exit</span>
+    <span>Move with the pad · Drag to look · Tap to pounce</span>
+  </div>
+  <button type="button" id="swipe">Pounce</button>
+  <button type="button" id="hunt-use">Use</button>
+  <div id="hunt-result" hidden>
+    <div><b>Time’s up</b><h2 id="round-score" aria-live="polite"></h2>
+      <button type="button" id="replay">Hunt again</button> <button type="button" id="return">Back to house</button>
+    </div>
+  </div>
+</section>
+
+<dialog id="help" aria-labelledby="help-title">
+  <form method="dialog" class="dlg-head"><h2 id="help-title">Controls</h2><button class="icon" aria-label="Close">&times;</button></form>
+  <div class="help-grid">
+    <section><h3>Walk</h3><dl>
+      <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>&uarr;</kbd><kbd>&darr;</kbd></dt><dd>Move</dd>
+      <dt><kbd>&larr;</kbd><kbd>&rarr;</kbd></dt><dd>Turn</dd>
+      <dt>Drag</dt><dd>Look around</dd>
+      <dt>Double-click</dt><dd>Walk there (any key or drag stops)</dd>
+      <dt>Wheel</dt><dd>Zoom in / out</dd>
+      <dt><kbd>L</kbd> / eye button</dt><dd>Mouse-look (Esc to release)</dd>
+      <dt><kbd>Shift</kbd></dt><dd>Walk faster</dd>
+    </dl></section>
+    <section><h3>Use things</h3><dl>
+      <dt>Table games</dt><dd>Click a board or the domino box in the living room, or use the die in the toolbar. Esc leaves the game. Space or E still opens the box in the walkthrough.</dd>
+      <dt>Mouse hunt</dt><dd>Click Mitchell or Cameron on the dining chairs by the French doors. Follow the arrow. Click or press Space to pounce when the sights turn green. E opens doors and Q exits.</dd>
+      <dt>Click</dt><dd>Open, close or switch what you point at</dd>
+      <dt><kbd>Space</kbd> / <kbd>E</kbd></dt><dd>Use what is in front of you</dd>
+      <dt>Wall switch</dt><dd>Room lights on / off</dd>
+      <dt>Dollhouse</dt><dd>Click works there too</dd>
+    </dl></section>
+    <section><h3>Touch</h3><dl>
+      <dt>Drag</dt><dd>Look around</dd>
+      <dt>Pad</dt><dd>Move</dd>
+      <dt>Tap</dt><dd>Open / close, switch</dd>
+      <dt>Double-tap</dt><dd>Walk there</dd>
+      <dt>Pinch</dt><dd>Zoom</dd>
+    </dl></section>
+    <section><h3>View</h3><dl>
+      <dt><kbd>O</kbd></dt><dd>Walk / dollhouse</dd>
+      <dt><kbd>1</kbd>&hellip;<kbd>9</kbd></dt><dd>Go to a room of the floor open in the room bar (yours unless you pick another)</dd>
+      <dt><kbd>PgUp</kbd><kbd>PgDn</kbd></dt><dd>Room bar: floor above / below</dd>
+      <dt><kbd>P</kbd></dt><dd>Show / hide plan</dd>
+      <dt><kbd>?</kbd></dt><dd>This help</dd>
+      <dt>Dollhouse</dt><dd>Drag to orbit, right-drag to pan, wheel to zoom; B G 1 2 cut the house above that floor, All shows the house, roof and garden</dd>
+    </dl></section>
+    <section><h3>Plan</h3><dl>
+      <dt>Tabs</dt><dd>Basement, floors, site; the plan follows you</dd>
+      <dt>A-A B-B C-C</dt><dd>Cross-sections through the house, on the lines marked on the plans; the marker shows your eye height</dd>
+      <dt>Click / tap</dt><dd>Move there (on that sheet's floor)</dd>
+      <dt>Drag, wheel, pinch</dt><dd>Pan and zoom</dd>
+      <dt><kbd>+</kbd><kbd>-</kbd><kbd>0</kbd></dt><dd>Zoom, fit</dd>
+      <dt>DXF / PDF</dt><dd>Download the drawings: plans and sections</dd>
+    </dl></section>
+  </div>
+  <p class="note">Drawn from video walkthroughs; dimensions are estimates. The plan shows doors as they stand; a closed door cannot be walked through until you open it. Double-click on another floor walks you there by the stairs.</p>
+</dialog>
+
+<dialog id="solar" aria-labelledby="solar-title">
+  <form method="dialog" class="dlg-head">
+    <h2 id="solar-title">Rooftop solar <span>West London</span></h2>
+    <button class="icon" aria-label="Close solar calculator">×</button>
+  </form>
+  <p id="pv-status" role="status">Loading roof and hourly weather data…</p>
+  <div id="pv-body" hidden>
+    <div class="pv-controls">
+      <div id="pv-layouts" role="group" aria-label="Panel layout"></div>
+      <label>Panels <select id="pv-count"></select></label>
+      <div class="seg" role="group" aria-label="Solar analysis">
+        <button id="pv-generation" aria-pressed="true">Generation</button>
+        <button id="pv-savings" aria-pressed="false">Battery &amp; savings</button>
+      </div>
+    </div>
+    <div class="pv-grid">
+      <section>
+        <div id="pv-view">
+          <canvas aria-label="3D roof with solar panels and shadows. Drag to rotate and scroll to zoom."></canvas>
+          <svg id="pv-compass" viewBox="-51 -51 102 102" role="img" aria-label="Sun path across the sky. Centre is overhead, outer ring is the horizon.">
+            <circle r="34" fill="none" stroke="#ffffff60"/>
+            <path d="M-34 0H34M0-34V34" stroke="#ffffff30"/>
+            <text y="-40">N</text><text x="42">E</text><text y="42">S</text><text x="-42">W</text>
+            <polyline fill="none" stroke="currentColor" stroke-width="1.7"/>
+            <circle id="pv-disc" r="5" fill="currentColor"/>
+          </svg>
+          <button id="pv-reset">Reset view</button>
+          <button id="pv-house">View on house</button>
+          <div id="pv-sun"></div>
+        </div>
+        <div class="pv-day">
+          <div class="pv-line">
+            <div><select id="pv-day" aria-label="Day"></select> <select id="pv-month" aria-label="Month"></select> <button id="pv-play">Play day</button></div>
+            <strong id="pv-daily"></strong>
+          </div>
+          <div id="pv-curve">
+            <svg viewBox="0 0 480 80" preserveAspectRatio="none" aria-hidden="true">
+              <path id="pv-area"/><path id="pv-clear"/><path id="pv-path"/><path id="pv-soc"/><path id="pv-mark"/>
+            </svg>
+            <input id="pv-hour" type="range" min="0" max="23" value="12" aria-label="Hour in GMT">
+          </div>
+          <div class="pv-line"><span id="pv-time"></span><strong id="pv-power"></strong></div>
+          <p id="pv-reference"></p>
+          <p id="pv-charge"></p>
+          <p id="pv-weather">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 11V4a2 2 0 0 1 4 0v7a4 4 0 1 1-4 0ZM10 8v7"/></svg><span></span>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7h9a2.5 2.5 0 1 0-2.5-2.5M2 10h14a2 2 0 1 0-2-2M2 13h9a2.5 2.5 0 1 1-2.5 2.5"/></svg><span></span>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 15a4 4 0 0 1-.7-8 5 5 0 0 1 9.6 1A3.5 3.5 0 0 1 15 15Z"/></svg><span></span>
+          </p>
+        </div>
+      </section>
+      <section class="pv-results">
+        <p>500 W RS50S · South facing · 20° tilt</p>
+        <div class="pv-line"><span>Array output before storage</span><strong id="pv-size"></strong></div>
+        <div class="pv-total"><b id="pv-year"></b> kWh / year</div>
+        <p id="pv-range"></p>
+        <div class="pv-line"><span>Monthly output</span><strong id="pv-monthly"></strong></div>
+        <div id="pv-bars" role="group" aria-label="Monthly generation in kWh"></div>
+        <div class="pv-line"><span>Annual shading loss</span><strong id="pv-shade"></strong></div>
+        <div class="pv-line"><span>Inverter clipping</span><strong id="pv-clip"></strong></div>
+        <label class="pv-line">Inverter limit <select id="pv-limit">
+          <option value="0">No cap</option><option>0.8</option><option>1.6</option><option>2.4</option>
+          <option>2.5</option><option>3</option><option>3.68</option><option>4</option><option>5</option><option>6</option>
+        </select></label>
+        <label class="pv-line">Other losses <input id="pv-loss" type="range" min="0" max="30" value="14"><output for="pv-loss"></output></label>
+        <p id="pv-margin"></p>
+      </section>
+      <section id="pv-money" class="pv-results" hidden>
+        <label class="pv-line">Solarbank 4 E5000 Pro <select id="pv-pack"></select></label>
+        <p id="pv-capacity"></p>
+        <div class="pv-total" aria-live="polite"><b id="pv-saving"></b> / year</div>
+        <p id="pv-split"></p>
+        <div class="pv-line">Annual unit charges, net <strong id="pv-bill"></strong></div>
+        <div id="pv-flow"><i></i></div>
+        <p id="pv-grid-use"></p>
+        <p id="pv-export"></p>
+        <div class="pv-line">Upfront cost <strong id="pv-cost"></strong></div>
+        <p id="pv-parts"></p>
+        <div class="pv-line">Payback <strong id="pv-payback"></strong></div>
+        <div class="pv-line"><span id="pv-period"></span><strong id="pv-net"></strong></div>
+        <p id="pv-delta"></p>
+        <p id="pv-caution"></p>
+        <form id="pv-rates" class="pv-fields">
+          <label>Home kWh/yr<input name="usage" type="number" min="1" max="100000" value="4100"></label>
+          <label>Import p/kWh<input name="rate" type="number" min="0" max="500" step="any" value="26"></label>
+          <label>Export p/kWh<input name="sell" type="number" min="0" max="500" step="any" value="0"></label>
+        </form>
+        <p id="pv-source"></p>
+      </section>
+    </div>
+    <div id="pv-comparison" hidden>
+      <details>
+        <summary>Prices, fitting, tariff and battery settings</summary>
+        <form id="pv-settings">
+          <div class="pv-fields">
+            <label>Kit quote £<input type="number" name="quote" min="0" max="1000000" step="any"></label>
+            <label>BP5000 extra £<input type="number" name="module" value="1299" min="0" max="100000" step="any"></label>
+            <label>Panel pair £<input type="number" name="pair" value="498" min="0" max="10000" step="any"></label>
+            <label>Single panel £<input type="number" name="single" value="249" min="0" max="10000" step="any"></label>
+            <label>Mount pair £<input type="number" name="mount" value="79" min="0" max="10000" step="any"></label>
+            <label>Hardwiring £<input type="number" name="install" value="899" min="0" max="100000" step="any"></label>
+            <label>Roof fitting £<input type="number" name="fit" value="0" min="0" max="100000" step="any"></label>
+            <label>Cables &amp; extras £<input type="number" name="extras" value="0" min="0" max="100000" step="any"></label>
+          </div>
+          <p><a href="https://www.ankersolix.com/uk/products/ae103?o_c=&amp;s_installService=HIGB00000&amp;s_main=BE1032Z3&amp;s_panel=BUNDLE-A5553412-8&amp;varId=53468034597200" target="_blank" rel="noopener noreferrer">Anker UK kit</a> and <a href="https://www.ankersolix.com/uk/products/b5605341?variant=53447840694608" target="_blank" rel="noopener noreferrer">flat mounts</a> checked 28 Dec 2026. Kit quote overrides panels and batteries for the selected combination only. Clear it to use bundle pricing. Check discount eligibility and add your own fitting and cable costs.</p>
+          <div class="pv-fields">
+            <label>Import tariff<select name="tariff"><option value="flat">Flat rate</option><option value="night">00–05 GMT cheap</option><option value="meter" disabled>File rates</option></select></label>
+            <label>Night p/kWh<input type="number" name="night" value="8" min="0" max="500" step="any"></label>
+            <label>Export limit kW<input type="number" name="exportLimit" value="2.5" min="0" max="2.5" step="any"></label>
+            <label>Reserve %<input type="number" name="reserve" value="5" min="0" max="95" step="any"></label>
+            <label>Round trip %<input type="number" name="efficiency" value="90" min="50" max="100" step="any"></label>
+            <label>Standby W<input type="number" name="standby" value="15" min="0" max="500" step="any"></label>
+            <label>Years<input type="number" name="years" value="10" min="1" max="30"></label>
+            <label>Discount %/yr<input type="number" name="discount" value="3" min="0" max="50" step="any"></label>
+            <label>Tariff rise %/yr<input type="number" name="growth" value="2" min="-20" max="30" step="any"></label>
+            <label>Storage fade %/yr<input type="number" name="fade" value="2" min="0" max="20" step="any"></label>
+            <label>Panel fade %/yr<input type="number" name="pvFade" value="0.5" min="0" max="10" step="any"></label>
+          </div>
+          <p>Load a full year of half-hourly electricity use from the smart-home CSV export or its <code>/api/battery</code> JSON response. JSON can also include import rates. The file stays in this tab. Changing home kWh rescales the profile.</p>
+          <div class="pv-file"><input aria-label="Smart-home CSV or JSON" type="file" accept=".csv,.json" id="pv-file"><button type="button" id="pv-defaults">Reset assumptions</button></div>
+          <p id="pv-file-note" role="status"></p>
+        </form>
+      </details>
+      <div class="pv-line"><strong id="pv-matrix-title"></strong><span>BP5000s × panels</span></div>
+      <p id="pv-best"></p>
+      <div id="pv-matrix" tabindex="0" role="region" aria-label="Compare net benefit by expansion batteries and panels"></div>
+      <p>Choose a value to see that layout. Green shows a gain, rust shows a loss. Each value includes the upfront costs above.</p>
+    </div>
+    <label class="pv-keep"><input id="pv-keep" type="checkbox" checked> Show selected panels in the walkthrough</label>
+    <details>
+      <summary>Weather, shading and assumptions</summary>
+      <p>Generation shows the roof alone. The battery calculation uses the same ten years of shaded sunlight, split into half hours, with four 1.25 kW solar inputs and a shared 2.5 kW AC limit or the lower limit you select. It assumes the high-output mode is enabled. Check eligibility and panel compatibility with your installer. Intermediate counts use subsets of the four drawings.</p>
+      <p>Solar first supplies demand, then charges storage, then exports. The cheap night option also fills storage from the grid when the price spread covers losses. File rates use solar charging only. Standing charges cancel against the same tariff. Export earnings require an eligible <a href="https://www.ofgem.gov.uk/environmental-and-social-schemes/smart-export-guarantee-seg" target="_blank" rel="noopener noreferrer">export agreement</a>.</p>
+      <p>Payback uses cumulative cash savings. Net benefit discounts those savings and subtracts upfront cost. Panel and storage benefits fade separately. Hardware replacement, servicing, finance and roof repairs are excluded. The battery line shows average charge at the end of each hour, from empty to full.</p>
+      <p>Hourly <a href="https://open-meteo.com/en/docs/historical-weather-api" target="_blank" rel="noopener">Open-Meteo / ERA5</a> data for West London, 2015–2024. The charts average the same calendar hours across ten years, omitting 29 February. Times are GMT throughout. Add one hour during British Summer Time. Weather and output are historical estimates, not a forecast.</p>
+      <p id="pv-method"></p>
+      <p>The compass traces the day’s sun path from east to west. Its centre is directly overhead. Lighting illustrates mean cloud cover and sun height. Shadows show the direct beam at the middle of each hour. The full house preview keeps the walkthrough’s fixed lighting.</p>
+      <p>Shading loss compares against an unobstructed array before clipping. Other losses cover conversion, wiring, dirt and mismatch. The inverter limit applies to total AC power. Weather data adapted from Open-Meteo and Copernicus ERA5 under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+      <p>Approximate dimensions and obstructions. Distant buildings, tree growth, snow cover and panel bypass wiring could change the result. Check access, cable routing, loads, wind and fixings with an installer before ordering.</p>
+    </details>
+    <a class="pv-plan" href="assets/roof-study.pdf" download>Download the four layouts and roof plan (PDF)</a>
+  </div>
+</dialog>
+<dialog id="gallery" aria-labelledby="gallery-title">
+  <form method="dialog" class="dlg-head"><h2 id="gallery-title">Renders</h2><button class="icon" aria-label="Close">&times;</button></form>
+  <div class="grid"></div>
+  <figure class="lightbox" hidden>
+    <img alt="">
+    <figcaption></figcaption>
+    <button type="button" class="icon nav prev" aria-label="Previous render">&lsaquo;</button>
+    <button type="button" class="icon nav next" aria-label="Next render">&rsaquo;</button>
+    <button type="button" class="back">All renders</button>
+  </figure>
+</dialog>
+</body>
+</html>
