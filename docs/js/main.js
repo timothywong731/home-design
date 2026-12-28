@@ -914,12 +914,15 @@ const tmp = new THREE.Vector3();
 const capMat = new THREE.MeshBasicMaterial({ color: 0x8f8a83, side: THREE.BackSide });
 const HOUSE_LEVELS = LEVELS.filter((l) => l.id !== 'X').map((l) => l.id);
 let dhLevel = 'G';
+const solarPreview = new THREE.Group();
+solarPreview.name = 'solar-preview';
 const dollLevelOf = (lv) => (HOUSE_LEVELS.includes(lv) ? lv : schema2 ? 'all' : 'G');     // outside -> the whole plot
 // What the dollhouse shows: never the neighbours' massing; on a level cut nothing wholly above the cut, no roof rising
 // over the level (the loft slopes sit below the level-2 cut; a porch roof below the floor stays) and no ceiling of the
 // level; "All" = house, roof and plot.
 function dollVis() {
   const on = S.mode === 'orbit', cut = on && dhLevel !== 'all';
+  solarPreview.visible = !cut && $('#pv-keep').checked;
   for (const d of dhMeshes) d.o.visible = !on || (d.room !== 'neighbours' && !(cut && d.hide.has(dhLevel)));
   const out = levelScenes.get('X');
   if (out) out.visible = !(on && dhLevel === 'B');                  // the lawn and shed would float beside the basement
@@ -1100,8 +1103,10 @@ $('#plan-theme').onclick = () => setTheme(planEl.classList.contains('paper') ? '
 try { if (localStorage.getItem('planTheme') === 'paper') setTheme('paper'); } catch {}
 if (qs.get('plan') === 'paper') setTheme('paper');
 const dlName = planJson?.sheets ? 'house-plans' : 'ground-floor-plan';      // schema 1: the ground-floor drawing
-for (const [a, ext] of [[$('#dl-dxf'), 'dxf'], [$('#dl-pdf'), 'pdf']]) {
-  a.setAttribute('href', `assets/${dlName}.${ext}`);
+const downloads = [[$('#dl-dxf'), dlName+'.dxf'], [$('#dl-pdf'), dlName+'.pdf']];
+if (house?.roof?.aerial) downloads.push([$('.pv-plan'), 'roof-study.pdf']);
+for (const [a, file] of downloads) {
+  a.setAttribute('href', 'assets/'+file);
   fetch(a.getAttribute('href'), { method: 'HEAD' }).then((r) => { if (!r.ok) throw 0; })
     .catch(() => { a.setAttribute('aria-disabled', 'true'); a.removeAttribute('href'); a.title = 'Not generated yet'; });
   // The download manager fetches past the service worker, so on a sealed site it would save the ciphertext: fetch the
@@ -1112,7 +1117,7 @@ for (const [a, ext] of [[$('#dl-dxf'), 'dxf'], [$('#dl-pdf'), 'pdf']]) {
     const r = await fetch(a.getAttribute('href')).catch(() => null);
     if (!r?.ok) return;
     const url = URL.createObjectURL(await r.blob());
-    Object.assign(document.createElement('a'), { href: url, download: `${dlName}.${ext}` }).click();
+    Object.assign(document.createElement('a'), { href: url, download: file }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   });
 }
@@ -1180,6 +1185,40 @@ function updateRoom(x, y) {
 const help = $('#help');
 function toggleHelp() { help.open ? help.close() : help.showModal(); }
 $('#btn-help').onclick = toggleHelp;
+const solar = $('#solar');
+if (house?.roof?.aerial) {
+  const button = $('#btn-solar');
+  let loading = false;
+  button.hidden = false;
+  button.onclick = async () => {
+    S.keys.clear();
+    solar.showModal();
+    if (loading || !$('#pv-body').hidden) return;
+    loading = true;
+    try {
+      const { initSolar } = await import('./solar.js');
+      await initSolar(solar, loader, solarPreview, roomEnv);
+      scene.add(solarPreview);
+      $('#pv-keep').onchange = dollVis;
+      dollVis();
+      $('#pv-house').onclick = () => {
+        $('#pv-keep').checked = true;
+        solar.close();
+        setMode('orbit');
+        setDollLevel('all');
+        const b = new THREE.Box3().setFromObject(solarPreview);
+        camera.position.copy(orbit.target).x += 10;  // prefer the south side, facing the glass
+        frameBox({ minX: b.min.x-1, maxX: b.max.x+1, minY: -b.max.z-1, maxY: -b.min.z+1,
+          z0: b.min.y-1, z1: b.max.y+1 }, b.min.y, .94);
+      };
+    } catch (e) {
+      console.warn('Solar study unavailable', e);
+      $('#pv-status').textContent = 'Could not load the solar study. Close and reopen to retry.';
+    } finally {
+      loading = false;
+    }
+  };
+}
 
 const items = (Array.isArray(renders) ? renders : renders?.renders || renders?.images || [])
   .map((r) => (typeof r === 'string' ? { src: r } : { src: r.file || r.image || r.src, title: r.title || r.caption || '' })).filter((r) => r.src);
@@ -1277,6 +1316,7 @@ addEventListener('resize', () => {
 let last = performance.now();
 function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  if (solar.open) return;
   if (tables?.active) {
     cull();
     renderer.render(scene, tables.view(now));
@@ -1314,6 +1354,7 @@ await renderer.compileAsync(scene, camera).catch(() => {});
 renderer.setAnimationLoop(frame);
 requestAnimationFrame(() => $('#loader').classList.add('done'));
 load.done = true;
+if (qs.has('solar') && !$('#btn-solar').hidden) $('#btn-solar').click();
 
 // the other levels, one after another, behind a small progress chip
 const streaming = (async () => {

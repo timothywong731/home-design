@@ -1,0 +1,105 @@
+#btn-solar { color: #ffd58a; }
+#solar { width: 1110px; max-width: calc(100vw - 24px); --sun: #f5c575; --water: #82d2cd;
+  background: #182126; color: #f0f3f2; font-variant-numeric: tabular-nums; overflow: auto; overscroll-behavior: contain; }
+#solar .dlg-head { background: #182126; padding: 14px 22px; z-index: 3; }
+#solar h2 { font-size: 19px; letter-spacing: -.025em; }
+#solar h2 span { color: #bbcbce; font-size: 14px; font-weight: 400; margin-left: 9px; }
+#solar p { color: #bbcbce; margin: 0; line-height: 1.55; }
+#pv-status { padding: 32px; }
+#pv-body { padding: 16px 22px 18px; }
+.pv-controls, .pv-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pv-controls { margin-bottom: 16px; color: #c3d0d1; }
+#pv-layouts { display: flex; gap: 6px; }
+#pv-layouts button { flex-direction: column; height: auto; align-items: start; gap: 1px; min-width: 119px;
+  padding: 7px 14px; background: #243239; color: #f2f4f6; }
+#pv-layouts button span { font-size: 12px; }
+#pv-layouts button[aria-pressed=true] { background: var(--sun); color: #242117; }
+#pv-layouts button:hover { border-color: var(--sun); }
+.pv-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(345px, 1fr); gap: 26px; }
+#pv-view { height: clamp(285px, 40vh, 430px); position: relative; border-radius: 7px; overflow: hidden; background: #889aa2; }
+#pv-view canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+#pv-view canvas:active { cursor: grabbing; }
+#pv-reset, #pv-house, #pv-sun { position: absolute; background: #0c171cdb; font-size: 12px; border-radius: 5px; }
+#pv-reset { top: 10px; right: 10px; }
+#pv-house { bottom: 10px; right: 10px; color: var(--sun); }
+#pv-compass { position: absolute; top: 9px; left: 9px; width: 86px; background: #0c171cdb; color: var(--sun); border-radius: 50%; pointer-events: none; }
+#pv-compass text { font-size: 11px; fill: white; text-anchor: middle; dominant-baseline: central; transform-box: fill-box; transform-origin: center; }
+#pv-play { color: var(--sun); }
+#pv-sun { bottom: 10px; left: 10px; padding: 6px 9px; pointer-events: none; }
+#solar select { font: inherit; background: #233138; color: inherit; border: 1px solid #495961; padding: 5px 8px; border-radius: 5px; }
+#solar input { accent-color: var(--sun); }
+#solar .pv-line { min-height: 34px; color: #cad7d9; font-size: 14px; }
+#solar strong { font-weight: 600; color: white; }
+.pv-day { padding-top: 12px; }
+#pv-curve { position: relative; height: 73px; margin-top: 8px; border-bottom: 1px solid #4f6268; }
+#pv-curve svg { width: 100%; height: 100%; }
+#pv-area { fill: #82d2cd26; }
+#pv-clear { fill: none; stroke: #f5c575; stroke-dasharray: 4 3; stroke-width: 1.5; }
+#pv-reference { font-size: 12px; }
+#pv-reference::before { content: ""; display: inline-block; border-top: 2px dashed var(--sun); width: 19px; margin: 0 6px 3px 0; }
+#pv-weather { display: flex; align-items: center; gap: 4px; padding-top: 6px; }
+#pv-weather svg { width: 17px; height: 17px; fill: none; stroke: var(--water); stroke-width: 1.5; stroke-linecap: round; }
+#pv-weather span:not(:last-child) { margin-right: 8px; }
+#pv-path { fill: none; stroke: var(--water); stroke-width: 2; }
+#pv-mark { stroke: var(--sun); stroke-width: 1.4; }
+#pv-hour { position: absolute; left: 2%; width: 96%; bottom: -9px; margin: 0; cursor: ew-resize; }
+#pv-hour::-webkit-slider-runnable-track { height: 2px; background: #53636b; }
+#pv-hour::-webkit-slider-thumb { margin-top: -7px; }
+#pv-curve + .pv-line { margin-top: 6px; }
+#solar #pv-power { color: var(--water); font-size: 18px; }
+.pv-results { padding-right: 4px; }
+.pv-total { color: var(--sun); font-size: 16px; }
+.pv-total b { font-size: 49px; line-height: 1.16; letter-spacing: -.04em; font-weight: 550; }
+#solar #pv-range { border-bottom: 1px solid var(--line); padding: 4px 0 15px; margin-bottom: 10px; }
+#pv-bars { height: 128px; display: flex; margin: 0 0 12px; border-bottom: 1px solid var(--line); padding-bottom: 9px; }
+#pv-bars button { flex: 1; min-width: 0; padding: 0; height: 100%; flex-direction: column; justify-content: end;
+  background: transparent; color: #c3d2d5; border: none; font-size: 11px; }
+#pv-bars button i { width: 68%; background: #6ea5aa; border-radius: 3px 3px 0 0; }
+#pv-bars button:is(:hover,[aria-pressed=true]) { color: var(--sun); }
+#pv-bars button:is(:hover,[aria-pressed=true]) i { background: currentColor; }
+.pv-results label { margin-top: 6px; }
+#pv-loss { width: 39%; margin-left: auto; }
+#solar output { min-width: 33px; text-align: right; }
+#solar #pv-margin { color: #e8c593; margin-top: 12px; }
+.pv-keep { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+#solar details { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+#solar summary { cursor: pointer; }
+#solar details p { margin-top: 9px; max-width: 85ch; }
+#solar a { color: var(--water); text-underline-offset: 3px; }
+.pv-plan { display: inline-block; margin-top: 10px; }
+@media (max-width: 920px) {
+  .pv-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .pv-controls { align-items: start; flex-direction: column; }
+  #pv-layouts { width: 100%; }
+  #pv-layouts button { flex: 1; align-items: center; min-width: 0; padding: 8px 0; }
+  #pv-view { width: 100%; height: auto; aspect-ratio: 1.8; }
+  #solar .pv-results { border-top: 1px solid var(--line); padding-top: 10px; }
+}
+@media (max-width: 580px) {
+  #solar { max-width: 100vw; width: 100%; max-height: 100dvh; border: 0; border-radius: 0; }
+  #solar .dlg-head, #pv-body { padding: 12px; }
+  #pv-layouts { gap: 4px; }
+  #pv-layouts button { font-size: 12px; }
+  #pv-layouts button span { font-size: clamp(9px, 2.7vw, 12px); }
+  #pv-weather, .pv-controls > span { font-size: 12px; }
+  #pv-view { min-height: 212px; }
+  #pv-compass { width: 61px; top: 5px; left: 5px; }
+  #pv-house, #pv-reset { right: 5px; font-size: 11px; padding: 0 6px; }
+  #pv-sun { font-size: 11px; left: 5px; }
+  #pv-play { padding: 0 6px; }
+  #solar h2 { font-size: 17px; }
+  #btn-solar span { display: none; }
+  .tools #btn-solar { width: 30px; padding: 0; justify-content: center; }
+}
+@media (max-width: 465px) {
+  #topbar .brand { display: none; }
+  .tools { margin-inline: auto; gap: 3px; }
+}
+@media (max-width: 360px) {
+  #solar .pv-day .pv-line { font-size: 12px; }
+  #solar select { padding: 5px 2px; }
+  #pv-sun { padding-inline: 4px; }
+  .tools button.icon, .tools #btn-solar { width: 25px; }
+  .tools button:not(.icon,.seg button) { padding-inline: 3px; }
+  .tools .seg button { padding-inline: 4px; }
+}

@@ -64,6 +64,11 @@ for (const [sel, magic] of [['#dl-pdf', '%PDF'], ['#dl-dxf', '  0']]) {   // the
   check(got.startsWith(magic), `${sel} downloads a readable file (${JSON.stringify(got)})`);
 }
 
+await page.click('#btn-solar');
+await page.waitForSelector('#pv-body');
+check(await page.textContent('#pv-year') === '5,746', 'solar geometry and hourly data load through the gate');
+const [study] = await Promise.all([page.waitForEvent('download'), page.click('.pv-plan')]);
+check((await readFile(await study.path())).subarray(0, 4).toString() === '%PDF', 'solar plans download as a readable PDF');
 await page.reload();
 check(await loaded() && !(await page.isVisible('#gate')), 'reload: key remembered, no gate');
 await page.goto(BASE + '?lock');

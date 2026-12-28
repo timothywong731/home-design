@@ -50,7 +50,7 @@ def verify():
         lengths = [g.length for g in getattr(spans, 'geoms', [spans])]
         print('Cut', n, [round(k, 3) for k in lengths])
         bound += sum(int(k/WIDTH) for k in lengths)
-    for name in ('capacity', 'spaced'):
+    for name, count in [('capacity', bound), ('ten', 10), ('eight', 8), ('spaced', 6)]:
         panels = []
         for (u, v, _), _angle in layout(roof, name):
             e, n = plan(Point(u, v)).coords[0]
@@ -60,7 +60,7 @@ def verify():
                 rail = box(e+dx-.031, n-.52, e+dx+.031, n+.36)
                 assert rail.distance(lead) > .008
             panels.append(p)
-        assert len(panels) == (bound if name == 'capacity' else 6)
+        assert len(panels) == count
         print(name, len(panels), 'minimum deck, light, base, parapet and panel gaps (m)',
               [round(min(p.distance(g) for p in panels), 3) for g in (deck.boundary, light, base, border)],
               round(min(p.distance(q) for i, p in enumerate(panels) for q in panels[:i]), 3))
@@ -71,7 +71,7 @@ def sheet(pdf, name, panels, number, title, caption, notes):
     ink, sea, amber = '#142c40', '#08776e', '#b24b14'
     fig = plt.figure(figsize=(11.69, 16.54))
     fig.text(.055, .953, 'ROOF STUDY     /     28 DEC 2026', color=sea, weight='bold', size=12)
-    fig.text(.945, .953, f'{number:02d}   /   03', ha='right', color=sea, weight='bold', size=12)
+    fig.text(.945, .953, f'{number:02d}   /   05', ha='right', color=sea, weight='bold', size=12)
     fig.text(.055, .906, title, size=28, weight='bold', color=ink)
     fig.text(.055, .877, caption, size=13, color=ink)
     ax = fig.add_axes([.045, .548, .91, .309], aspect='equal', xlim=(-4.4, 9.8), ylim=(-4.65, 1.94))
@@ -126,8 +126,16 @@ if __name__ == '__main__':
             'Each module projects 1,961 × 1,076 mm onto the roof. The twelve modules alone weigh 336 kg.',
             'Row gaps are 154 and 164 mm. The low sun casts shadows across the next row, as the view below shows.',
             'Only 130 mm to the edge and 150 mm to the base at the closest points. No aisle. Cable passes beneath panels 05 and 09.'])
-        sheet(pdf, 'spaced', options['spaced'], 3, '6 panels   /   3.0 kWp', 'A comparison with wider gaps for access and less shading. Two rows of three face south.', [
+        sheet(pdf, 'ten', options['ten'], 3, '10 panels   /   5.0 kWp', 'A staggered layout increases the roof edge clearance and uses three rows towards the garden.', [
+            'The ten modules weigh 280 kg before the brackets and fixings. Four run along the side passage.',
+            'Two frames sit behind the front pair and four behind the rear pair. The cable runs below the first southern panel.',
+            'The three closely spaced rows at the garden end are vulnerable to shading. Check roof access and drainage.'])
+        sheet(pdf, 'eight', options['eight'], 4, '8 panels   /   4.0 kWp', 'Two rows of four. One module steps around the aerial in the northern row.', [
+            'The eight modules weigh 224 kg before the brackets and fixings. The dormer carries one end of panel 01.',
+            'The two pairs nearest the garden have just over a metre between rows. The pair by the aerial sits closer together.',
+            'Verify the cable route under the first southern panel and the clearance to the edge of the roof.'])
+        sheet(pdf, 'spaced', options['spaced'], 5, '6 panels   /   3.0 kWp', 'A comparison with wider gaps for access and less shading. Two rows of three face south.', [
             'The six modules weigh 168 kg before the brackets and fixings. The panel nearest the skylight sits further north.',
             'The aligned rows leave 664 mm between frames. Sun from due south clears the next row above roughly 30°.',
-            'The aerial, stack and neighbouring roof can still cast shadows. Neither layout predicts annual generation.'])
+            'The aerial, stack and neighbouring roof can still cast shadows. Compare yields in the solar calculator.'])
     print('ROOF PLAN OK')

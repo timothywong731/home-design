@@ -1,7 +1,7 @@
 // End-to-end check of the viewer in Chromium. Serves docs/ under /home-design/ (like GitHub Pages), drives the page,
 // writes screenshots + console log to build/e2e/, exits non-zero on console errors or failed checks.
 // Setup once:  npm install --prefix build/e2e playwright@1.65.1   (npx playwright install chromium if no browser yet)
-// Run:         node docs/test/e2e.mjs [--headed] [--only desktop,ref,realtime,phone,ix,levels,cull,nav,hunt,tables] [--assets <dir>] [--no-sections]
+// Run:         node docs/test/e2e.mjs [--headed] [--only desktop,ref,realtime,phone,ix,levels,cull,nav,hunt,tables,solar] [--assets <dir>] [--no-sections]
 //   --no-sections: a real export whose plan.json was drafted without sections.json (else the missing section tabs fail)
 //   --assets serves assets/ from another folder (e.g. a fresh export under build/, before it is copied into docs/)
 // Two runs (blender/MULTILEVEL.md 12.g): schema-1 assets (docs/assets today) run the phase-1 blocks; schema-2 assets run
@@ -1618,6 +1618,48 @@ if (run('nav')) {
     check(pr <= 1.5, `phone: renderer pixel ratio ${pr} (device 3)`);
     await ctx.close();
   }
+}
+
+if (run('solar') && !ASSETS && SCHEMA === 2) {
+  const { ctx, page } = await open({ viewport: { width: 1440, height: 900 } }, '?solar=1');
+  await page.waitForSelector('#pv-body');
+  await shot(page, 'solar.png');
+  await page.click('#pv-play');
+  await page.waitForFunction(() => +document.querySelector('#pv-hour').value >= 4 && document.querySelector('#pv-play').textContent === 'Pause');
+  await page.click('#pv-play');
+  await page.locator('#pv-hour').press('Home');
+  check(!await page.isVisible('#pv-disc'), 'sun sets below the horizon');
+  await page.locator('#pv-bars button').nth(5).click();
+  await page.locator('#pv-hour').press('End');
+  for (let i = 0; i < 11; i++) await page.locator('#pv-hour').press('ArrowLeft');
+  check(await page.isVisible('#pv-disc') && /^Sun 6[01]/.test(await page.innerText('#pv-sun')), 'June midday sun above 60 degrees');
+  for (const [i, kwh] of ['5,746', '4,832', '4,049', '3,066'].entries()) {
+    await page.locator('#pv-layouts button').nth(i).click();
+    check(await page.innerText('#pv-year') === kwh, (12-2*i)+' panels yield '+kwh+' kWh');
+  }
+  await page.click('#pv-house');
+  await page.waitForFunction(() => window.viewer.ix.groups().length && window.viewer.scene.getObjectByName('solar-preview')?.children.length === 6);
+  await page.evaluate(() => window.viewer.streaming);
+  await shot(page, 'solar-house.png');
+  await page.click('#btn-solar');
+  await page.uncheck('#pv-keep');
+  check(await page.evaluate(() => !window.viewer.scene.getObjectByName('solar-preview').visible), 'hide proposal to see existing roof');
+  await page.selectOption('#pv-limit', '0.8');
+  check(parseInt(await page.innerText('#pv-clip')) > 0, '800 W inverter clips the 3 kWp system');
+  await page.selectOption('#pv-month', '11');
+  await page.locator('#pv-hour').press('Home');
+  check(await page.innerText('#pv-power') === '0.00 kW', 'no power at midnight');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#pv-hour').press('ArrowRight');
+  await shot(page, 'solar-phone.png');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({width, height: 844});
+    check(await page.locator('#solar').evaluate(el => el.scrollWidth <= el.clientWidth), 'no horizontal overflow at '+width);
+  }
+  await page.keyboard.press('Escape');
+  await page.click('#btn-solar');
+  check(await page.inputValue('#pv-month') === '11', 'solar selections survive reopening');
+  await ctx.close();
 }
 
 await browser.close(); server.close();

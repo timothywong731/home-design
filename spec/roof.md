@@ -29,21 +29,45 @@ Each landscape module projects 1.961 × (1.134 cos 20° + 0.030 sin 20°) = 1.96
 | Model | Capacity | Panel mass only | Closest roof edge | Closest aerial base | Closest skylight |
 |---|---:|---:|---:|---:|---:|
 | Three rows of four | 6.0 kWp | 336 kg | 133 mm | 149 mm | 415 mm |
+| Ten, staggered towards the garden | 5.0 kWp | 280 kg | 207 mm | 139 mm | 447 mm |
+| Eight, stepped northern row | 4.0 kWp | 224 kg | 256 mm | 139 mm | 447 mm |
 | Two rows of three | 3.0 kWp | 168 kg | 396 mm | 448 mm | 447 mm |
 
-The tight layout leaves 44 mm between the closest ends. A shift in the base comparable to the measurement uncertainty could invalidate the layout. The renders show a due-south sun at 38.5° elevation. A 388 mm rise casts about 488 mm of shadow on a level roof at that angle. The tight rows leave 154–164 mm, so the two rows behind receive partial shade even then. The six-panel comparison allows 664 mm between the aligned rows. Its spacing is illustrative. Neither option has been optimised for annual yield.
+The tight layout leaves 44 mm between the closest ends. A shift in the base comparable to the measurement uncertainty could invalidate the layout. The renders show a due-south sun at 38.5° elevation. A 388 mm rise casts about 488 mm of shadow on a level roof at that angle. The tight rows leave 154–164 mm, so the two rows behind receive partial shade even then. The six-panel comparison allows 664 mm between the aligned rows. These are four specific placements. Only the geometric count bound has been proved.
 
 Before ordering, have a competent installer survey both deck extents, the returns, upstands, drains, clearances to the aerial and glass, and the cable from the base to the edge. Verify safe access, wind uplift, support and anchor loads, panel hole pattern, waterproofing and electrical design. The [installation guide](https://manuals.plus/m/e1ab695bc68adee6340f28f29d1f2f0148ad9482cec7113173ceeb6be45689f7_optim.pdf) shows expansion fixings. Their suitability for this roof is unknown. The aerial blocks do not establish that the roof can support PV ballast. Check [building regulations](https://www.planningportal.co.uk/permission/common-projects/solar-panels/building-regulations/) and [planning requirements](https://www.planningportal.co.uk/permission/common-projects/solar-panels/planning-permission-solar-equipment-mounted-on-a-house-or-a-block-of-flats-or-on-a-building/) separately.
 
+## Solar calculator
+
+Open Solar in the walkthrough or append `?solar=1`. Choose a layout, then select a month, day and time or play the day. The compass rotates with the view. Its gold line shows the sun path with the zenith at the centre. The live shadows and cloud-dependent brightness illustrate conditions at the roof. View on house frames the selected panels in the full walkthrough, which keeps its baked lighting. Clear the walkthrough checkbox to restore the existing roof.
+
+| Panels | Mean AC kWh/year | Lowest to highest year | Annual shading loss | December / June kWh |
+|---:|---:|---:|---:|---:|
+| 12 | 5,746 | 5,332–6,089 | 7.5% | 118 / 811 |
+| 10 | 4,832 | 4,481–5,117 | 6.7% | 103 / 672 |
+| 8 | 4,049 | 3,747–4,285 | 2.3% | 92 / 550 |
+| 6 | 3,066 | 2,836–3,246 | 1.3% | 70 / 414 |
+
+These outputs assume 14% other losses and no inverter cap. Eight panels produce about 70% of the twelve-panel total with roughly twice the setback from the deck edge. The aerial base clearance still needs checking. The ten-panel option adds about 783 kWh/year over eight but has two closely spaced triples.
+
+* Weather data adapted from [Open-Meteo](https://open-meteo.com/en/docs/historical-weather-api), ERA5 from the Copernicus Climate Change Service, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The West London reference point has an elevation of 29 m. Hourly irradiance includes the effects of clouds. Air temperature, wind and cloud are interpolated at mid-hour. Radiation is shifted from the reporting hour to the preceding interval. The 2015–2024 sample excludes leap days, giving ten comparable years of 8,760 hours. The range describes weather variation only.
+* [NOAA solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF) give a sun vector at each hourly midpoint in GMT. Direct normal irradiance is projected onto the 20° glass. Blender casts rays from 16 × 12 points per module against all module faces and the tall exterior meshes including the neighbouring masses, roof, parapet, aerial and stack. We use 384 incidence-weighted sky directions for isotropic diffuse light and 0.20 reflectance for the ground. The 3D shadow map illustrates this separately from the numerical calculation.
+* Wind is scaled from 10 m to 8.87 m roof height plus 0.25 m using a power-law exponent of 0.22. The [Faiman model](https://pvlib-python.readthedocs.io/en/stable/reference/generated/pvlib.temperature.faiman.html) estimates module temperature as air temperature plus plane irradiance divided by (25 + 6.84 × wind speed in m/s). Assumed power coefficient −0.30%/°C relative to 25 °C. Array power scales with mean irradiance and temperature. Partial shade across individual cells, strings and bypass diodes can cause additional loss.
+* The browser applies other losses and then clips each historical hour to the optional AC limit before averaging. Shading loss compares pre-clipping generation with the same unobstructed system. The chart for a calendar day averages the same hours across ten years. Sub-hourly clipping, tree growth, distant obstructions, snow, degradation and site-specific wind are unresolved. These estimates have no calibration against measured generation.
+
 ## Rebuild locally
 
-The house and viewer represent existing conditions. The solar proposals are separate files. Use Blender 5.1 from the repository root.
+The house represents existing conditions. Solar proposals load separately. Use Blender 5.1 from the repository root. The yield script downloads the weather once to `build/solar/era5.json` and writes the study model and hourly series to `docs/assets`.
 
 ```powershell
 $B = 'C:\Program Files\Blender Foundation\Blender 5.1\blender.exe'
 & $B -b --factory-startup --python-exit-code 1 --python blender/build.py -- --save build/roof/existing.blend --device CPU
 & $B -b --factory-startup build/roof/existing.blend --python-exit-code 1 --python blender/solar.py
+& $B -b --factory-startup build/roof/existing.blend --python-exit-code 1 --python blender/solar_yield.py
 python tools/plan/roof.py
+Copy-Item build/roof/roof-study.pdf docs/assets/roof-study.pdf
+node docs/test/e2e.mjs --only solar
+node tools/gate/test_gate.mjs
 ```
 
-Open `build/roof/roof-study.pdf` for dimensioned plans, `capacity.blend` for twelve panels or `spaced.blend` for six. The Blender files use the repository's textures. Keep them in their build directory.
+Open `build/roof/roof-study.pdf` for dimensioned plans. In the same directory, `capacity.blend`, `ten.blend`, `eight.blend` and `spaced.blend` contain the twelve, ten, eight and six-panel layouts respectively. The Blender files use the repository's textures. Keep them in their build directory.

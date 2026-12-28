@@ -13,6 +13,10 @@ DEPTH = HEIGHT*C + THICKNESS*S
 ROWS = {
     'capacity': [(.27, [.02, 3.585, 5.59, 7.595]), (1.50, [1.09, 3.225, 5.36, 7.495]),
                  (2.74, [1.09, 3.225, 5.36, 7.495])],
+    'ten': [(.40, [.05]), (1.35, [3.23]), (.32, [5.36, 7.45]), (1.50, [5.36, 7.45]),
+            (2.70, [1.15, 3.23, 5.36, 7.45])],
+    'eight': [(.40, [.05]), (1.35, [3.23]), (.52, [5.30, 7.36]),
+              (2.62, [1.20, 3.23, 5.30, 7.36])],
     'spaced': [(.40, [.05]), (.66, [4.48, 7.06]), (2.40, [1.90, 4.48, 7.06])],
 }
 
@@ -80,7 +84,7 @@ def main():
     template = module(house)
     for col in list(template.users_collection):
         col.objects.unlink(template)
-    for option in ('existing', 'spaced', 'capacity'):
+    for option in ('existing', *ROWS):
         if option != 'existing':
             col = house.col('Solar • ' + option)
             for i, (origin, angle) in enumerate(layout(house.spec['roof'], option), 1):
@@ -88,7 +92,7 @@ def main():
                 ob.name = f'roof.{option}.{i:02d}'
                 ob.location, ob.rotation_euler.z = origin, math.pi/2 + angle
                 col.objects.link(ob)
-            assert len(col.objects) == (12 if option == 'capacity' else 6)
+            assert len(col.objects) == dict(capacity=12, ten=10, eight=8, spaced=6)[option]
             bpy.ops.wm.save_as_mainfile(filepath=str(OUT / (option + '.blend')))
         sc.render.filepath = str(OUT / (option + '.png'))
         bpy.ops.render.render(write_still=True)
